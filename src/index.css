@@ -1,0 +1,207 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --bg: #eef2f6;
+  --surface: #ffffff;
+  --surface-2: #f5f8fb;
+  --text: #13202e;
+  --muted: #4b5a6b;
+  --border: #cbd5e1;
+  --border-strong: #7b8ba0;
+  --primary: #0a58a8;
+  --primary-hover: #08478a;
+  --primary-text: #ffffff;
+  --focus: #1769d6;
+  --dia: #1d3b9e;
+  --dia-bg: #e5ecff;
+  --dia-border: #3454cb;
+  --toma: #8f3900;
+  --toma-bg: #ffefdf;
+  --toma-border: #cc620c;
+  --danger: #9f1717;
+  --danger-bg: #fdeceb;
+  --danger-border: #cf3434;
+  --warn: #734800;
+  --warn-bg: #fff4d4;
+  --warn-border: #c99212;
+  --ok: #13592d;
+  --ok-bg: #e5f5ea;
+  --ok-border: #379156;
+  --info-bg: #e8f1fb;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) {
+    color-scheme: dark;
+    --bg: #0c1117;
+    --surface: #151c25;
+    --surface-2: #1c2532;
+    --text: #e9eff6;
+    --muted: #a8b5c5;
+    --border: #2f3e50;
+    --border-strong: #63768c;
+    --primary: #5ea5ff;
+    --primary-hover: #7db7ff;
+    --primary-text: #06101e;
+    --focus: #85bcff;
+    --dia: #b4c9ff;
+    --dia-bg: #19264a;
+    --dia-border: #6686f4;
+    --toma: #ffc38d;
+    --toma-bg: #3b2412;
+    --toma-border: #e38c3e;
+    --danger: #ffa3a3;
+    --danger-bg: #3a1519;
+    --danger-border: #e25c5c;
+    --warn: #ffd885;
+    --warn-bg: #34290e;
+    --warn-border: #c9961c;
+    --ok: #8fe2ab;
+    --ok-bg: #11301e;
+    --ok-border: #3a9459;
+    --info-bg: #14273b;
+  }
+}
+
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --bg: #0c1117;
+  --surface: #151c25;
+  --surface-2: #1c2532;
+  --text: #e9eff6;
+  --muted: #a8b5c5;
+  --border: #2f3e50;
+  --border-strong: #63768c;
+  --primary: #5ea5ff;
+  --primary-hover: #7db7ff;
+  --primary-text: #06101e;
+  --focus: #85bcff;
+  --dia: #b4c9ff;
+  --dia-bg: #19264a;
+  --dia-border: #6686f4;
+  --toma: #ffc38d;
+  --toma-bg: #3b2412;
+  --toma-border: #e38c3e;
+  --danger: #ffa3a3;
+  --danger-bg: #3a1519;
+  --danger-border: #e25c5c;
+  --warn: #ffd885;
+  --warn-bg: #34290e;
+  --warn-border: #c9961c;
+  --ok: #8fe2ab;
+  --ok-bg: #11301e;
+  --ok-border: #3a9459;
+  --info-bg: #14273b;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    line-height: 1.45;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.clinical-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06);
+}
+
+.clinical-input,
+.clinical-select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  font-size: 1.0625rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 10px;
+}
+
+.clinical-input:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.clinical-input[aria-invalid="true"] {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+}
+
+.clinical-suffix {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  white-space: nowrap;
+  border: 1.5px solid var(--border-strong);
+  border-left: 0;
+  border-radius: 0 10px 10px 0;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.clinical-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.clinical-chip:hover {
+  border-color: var(--primary);
+}
+
+.clinical-chip[data-active="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}
