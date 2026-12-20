@@ -1,0 +1,1693 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Política de seguridad: bloquea TODA petición de red (sin telemetría, sin recursos externos). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Calculadora de dosis pediátricas por peso. Apoyo aritmético que funciona sin conexión y no guarda datos de pacientes.">
+<title>Calculadora de dosis pediátricas</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a58a8'/%3E%3Cpath d='M27 13h10v14h14v10H37v14H27V37H13V27h14z' fill='%23fff'/%3E%3C/svg%3E">
+<script>
+  /* Aplica la preferencia visual guardada antes de pintar (evita parpadeo).
+     Es lo ÚNICO que se guarda en localStorage. */
+  (function () {
+    try {
+      var t = localStorage.getItem('calc-dosis-tema');
+      if (t === 'claro' || t === 'oscuro') document.documentElement.setAttribute('data-tema', t);
+    } catch (e) { /* almacenamiento no disponible: se usa el tema del sistema */ }
+  })();
+</script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+  /* ---------- Paleta: tema claro (por defecto) ---------- */
+  :root {
+    color-scheme: light;
+    --bg: #eef1f5;
+    --surface: #ffffff;
+    --surface-2: #f6f8fa;
+    --text: #15202b;
+    --muted: #4a5768;
+    --border: #c9d1db;
+    --border-strong: #7d8a9b;
+    --primary: #0a58a8;
+    --primary-hover: #084a8e;
+    --primary-text: #ffffff;
+    --focus: #1769d6;
+    --dia: #1e3a9e;
+    --dia-bg: #e4ebff;
+    --dia-border: #3653c9;
+    --toma: #8f3900;
+    --toma-bg: #ffefdf;
+    --toma-border: #c9620c;
+    --danger: #a01818;
+    --danger-bg: #fdeceb;
+    --danger-border: #cf3434;
+    --warn: #714700;
+    --warn-bg: #fff4d4;
+    --warn-border: #c99212;
+    --ok: #14592e;
+    --ok-bg: #e5f5ea;
+    --ok-border: #3a9459;
+    --info-bg: #e9f1fa;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
+    --radius: 12px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  /* ---------- Tema oscuro: automático (sistema) o forzado ---------- */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-tema="claro"]) {
+      color-scheme: dark;
+      --bg: #0d1218;
+      --surface: #161d26;
+      --surface-2: #1c2531;
+      --text: #e8eef5;
+      --muted: #a8b4c3;
+      --border: #334253;
+      --border-strong: #6a7b90;
+      --primary: #5ea5ff;
+      --primary-hover: #7db6ff;
+      --primary-text: #05101d;
+      --focus: #85bcff;
+      --dia: #b3c8ff;
+      --dia-bg: #1a2648;
+      --dia-border: #6585f2;
+      --toma: #ffc28c;
+      --toma-bg: #3a2412;
+      --toma-border: #e08b3d;
+      --danger: #ffa3a3;
+      --danger-bg: #3a1519;
+      --danger-border: #e25c5c;
+      --warn: #ffd885;
+      --warn-bg: #33290e;
+      --warn-border: #c9961c;
+      --ok: #8fe2ab;
+      --ok-bg: #11301e;
+      --ok-border: #3a9459;
+      --info-bg: #15273a;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+    }
+  }
+  :root[data-tema="oscuro"] {
+    color-scheme: dark;
+    --bg: #0d1218;
+    --surface: #161d26;
+    --surface-2: #1c2531;
+    --text: #e8eef5;
+    --muted: #a8b4c3;
+    --border: #334253;
+    --border-strong: #6a7b90;
+    --primary: #5ea5ff;
+    --primary-hover: #7db6ff;
+    --primary-text: #05101d;
+    --focus: #85bcff;
+    --dia: #b3c8ff;
+    --dia-bg: #1a2648;
+    --dia-border: #6585f2;
+    --toma: #ffc28c;
+    --toma-bg: #3a2412;
+    --toma-border: #e08b3d;
+    --danger: #ffa3a3;
+    --danger-bg: #3a1519;
+    --danger-border: #e25c5c;
+    --warn: #ffd885;
+    --warn-bg: #33290e;
+    --warn-border: #c9961c;
+    --ok: #8fe2ab;
+    --ok-bg: #11301e;
+    --ok-border: #3a9459;
+    --info-bg: #15273a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif;
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+  body.con-barra { padding-bottom: 88px; }
+  a { color: var(--primary); }
+  h1, h2, h3 { line-height: 1.2; }
+  .num, .kv dd, .res-big, .res-med, code, .pasos { font-variant-numeric: tabular-nums; }
+
+  .sr-only {
+    position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .salto {
+    position: absolute; left: 8px; top: -60px; z-index: 50;
+    background: var(--primary); color: var(--primary-text); padding: 10px 14px; border-radius: 8px;
+  }
+  .salto:focus { top: 8px; }
+
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  /* ---------- Cabecera ---------- */
+  .cabecera { background: var(--surface); border-bottom: 1px solid var(--border); }
+  .cabecera-in {
+    max-width: 1180px; margin: 0 auto; padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .marca svg { flex: none; }
+  .marca h1 { font-size: 1.15rem; margin: 0; }
+  .marca p { margin: 2px 0 0; font-size: .85rem; color: var(--muted); }
+  .btn-tema {
+    flex: none; min-height: 44px; padding: 8px 12px; border-radius: 10px;
+    border: 1.5px solid var(--border-strong); background: var(--surface-2); color: var(--text);
+    font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer;
+  }
+  .btn-tema:hover { border-color: var(--primary); }
+
+  /* ---------- Maquetación ---------- */
+  .layout { max-width: 1180px; margin: 0 auto; padding: 14px; display: grid; gap: 14px; }
+  @media (min-width: 920px) {
+    .layout { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; }
+    .col-res { position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow-y: auto; padding-right: 2px; }
+  }
+
+  .tarjeta {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px 16px; margin: 0 0 12px; box-shadow: var(--shadow);
+  }
+  .tarjeta > h2, .tarjeta > summary { font-size: 1.02rem; margin: 0 0 10px; }
+  .tarjeta h2 .opc { font-weight: 400; color: var(--muted); font-size: .9rem; }
+
+  /* ---------- Campos ---------- */
+  .campo { margin: 0 0 10px; }
+  .campo:last-child { margin-bottom: 0; }
+  label, .etq { display: block; font-weight: 600; margin: 0 0 4px; }
+  .ayuda { margin: 4px 0 0; font-size: .88rem; color: var(--muted); }
+  input[type="text"], select {
+    width: 100%; min-height: 48px; padding: 10px 12px;
+    font: inherit; font-size: 1.0625rem; color: var(--text);
+    background: var(--surface); border: 1.5px solid var(--border-strong); border-radius: 10px;
+  }
+  input[type="text"]::placeholder { color: var(--muted); opacity: .8; }
+  input[type="text"]:disabled { background: var(--surface-2); color: var(--muted); }
+  input[aria-invalid="true"] { border-color: var(--danger-border); background: var(--danger-bg); }
+  select { appearance: auto; }
+
+  .afijo { display: flex; align-items: stretch; }
+  .afijo input { flex: 1; min-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .afijo .suf {
+    display: flex; align-items: center; padding: 0 12px; white-space: nowrap;
+    border: 1.5px solid var(--border-strong); border-left: 0; border-radius: 0 10px 10px 0;
+    background: var(--surface-2); color: var(--muted); font-weight: 700;
+  }
+  .suf.dia { background: var(--dia-bg); color: var(--dia); }
+  .suf.toma { background: var(--toma-bg); color: var(--toma); }
+
+  .fila { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) 7.5rem; }
+  .fila-conc { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) 7.5rem; }
+  .fila-conc .campo-vol { grid-column: 1 / -1; }
+  @media (min-width: 520px) {
+    .fila-conc { grid-template-columns: minmax(0, 1fr) 7.5rem minmax(0, 1fr); }
+    .fila-conc .campo-vol { grid-column: auto; }
+  }
+  .fila .campo, .fila-conc .campo { margin: 0; }
+
+  .msg { margin: 6px 0 0; font-size: .9rem; font-weight: 600; }
+  .msg:empty { display: none; }
+  .msg.error { color: var(--danger); }
+  .msg.aviso { color: var(--warn); }
+
+  .nota {
+    margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; font-size: .9rem;
+    background: var(--info-bg); border: 1px solid var(--border);
+  }
+  .nota-aviso { background: var(--warn-bg); border-color: var(--warn-border); }
+  .conc-norm { margin: 10px 0 0; font-size: .95rem; }
+  .conc-norm strong { font-size: 1.05rem; }
+
+  /* ---------- Selector DÍA / TOMA (muy visible) ---------- */
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  legend { font-weight: 600; padding: 0; margin: 0 0 6px; }
+  .seg-grupo { margin-top: 12px; }
+  .seg-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .vh-input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+  .seg { position: relative; display: block; margin: 0; cursor: pointer; }
+  .seg-caja {
+    display: flex; flex-direction: column; gap: 2px; min-height: 68px; padding: 10px 12px 10px 38px;
+    border: 2px solid var(--border-strong); border-radius: 12px; background: var(--surface-2); position: relative;
+  }
+  .seg-caja::before {
+    content: ""; position: absolute; left: 12px; top: 14px; width: 16px; height: 16px;
+    border: 2px solid var(--border-strong); border-radius: 50%; background: var(--surface);
+  }
+  .seg-caja b { font-size: 1.05rem; letter-spacing: .01em; }
+  .seg-caja small { color: var(--muted); font-weight: 400; font-size: .85rem; }
+  .seg input:checked + .seg-caja::before { border-width: 5px; }
+  .seg-dia input:checked + .seg-caja { border-color: var(--dia-border); background: var(--dia-bg); color: var(--dia); box-shadow: inset 0 0 0 1px var(--dia-border); }
+  .seg-dia input:checked + .seg-caja::before { border-color: var(--dia-border); }
+  .seg-toma input:checked + .seg-caja { border-color: var(--toma-border); background: var(--toma-bg); color: var(--toma); box-shadow: inset 0 0 0 1px var(--toma-border); }
+  .seg-toma input:checked + .seg-caja::before { border-color: var(--toma-border); }
+  .seg input:checked + .seg-caja small { color: inherit; }
+  .seg input:focus-visible + .seg-caja { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .seg-grupo.pendiente .seg-caja { border-style: dashed; border-color: var(--warn-border); }
+  .eco {
+    margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; font-size: .92rem;
+    border-left: 5px solid var(--border-strong); background: var(--surface-2);
+  }
+  .eco.dia { border-left-color: var(--dia-border); background: var(--dia-bg); }
+  .eco.toma { border-left-color: var(--toma-border); background: var(--toma-bg); }
+  .eco:empty { display: none; }
+
+  /* ---------- Chips (frecuencia, redondeo) ---------- */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { position: relative; display: inline-block; margin: 0; font-weight: 600; cursor: pointer; }
+  .chip span {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px;
+    border: 1.5px solid var(--border-strong); border-radius: 999px; background: var(--surface-2);
+  }
+  .chip input:checked + span { background: var(--primary); border-color: var(--primary); color: var(--primary-text); }
+  .chip input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .chip:hover span { border-color: var(--primary); }
+
+  details.tarjeta > summary {
+    cursor: pointer; font-weight: 700; list-style: none; display: block;
+    min-height: 32px; margin: 0; padding: 4px 0 4px 22px; position: relative;
+  }
+  details.tarjeta > summary::-webkit-details-marker { display: none; }
+  details.tarjeta > summary::before { content: "▸"; position: absolute; left: 2px; top: 4px; transition: transform .15s; }
+  details.tarjeta[open] > summary::before { transform: rotate(90deg); }
+  details.tarjeta[open] > summary { margin-bottom: 10px; }
+  .insignia {
+    display: inline-block; white-space: nowrap; vertical-align: middle; margin-left: 4px;
+    font-size: .78rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border);
+  }
+  .insignia:empty { display: none; }
+
+  /* ---------- Resultados ---------- */
+  .res-titulo { font-size: 1.05rem; margin: 0 0 10px; }
+  .res-titulo:focus { outline: none; }
+  .res-vacio {
+    border: 2px dashed var(--border-strong); border-radius: var(--radius); padding: 14px 16px;
+    background: var(--surface); color: var(--muted);
+  }
+  .res-vacio p { margin: 0; }
+  .res-vacio .t { font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .res-error {
+    border: 2px solid var(--danger-border); background: var(--danger-bg); border-radius: var(--radius);
+    padding: 12px 14px; margin-bottom: 12px;
+  }
+  .res-error .t { margin: 0 0 4px; font-weight: 800; color: var(--danger); }
+  .res-error ul { margin: 0; padding-left: 20px; }
+
+  .alerta {
+    border: 3px solid var(--danger-border); background: var(--danger-bg); border-radius: var(--radius);
+    padding: 12px 14px; margin-bottom: 12px;
+  }
+  .alerta h3 { margin: 0 0 6px; font-size: 1.05rem; color: var(--danger); }
+  .alerta p { margin: 4px 0; }
+  .alerta .pie-alerta { font-size: .88rem; color: var(--muted); }
+  .alerta-aviso { border-width: 2px; border-color: var(--warn-border); background: var(--warn-bg); }
+  .alerta-aviso h3 { color: var(--warn); }
+
+  .res-principal {
+    background: var(--surface); border: 2px solid var(--primary); border-radius: 14px;
+    padding: 14px 16px; margin-bottom: 12px; box-shadow: var(--shadow);
+  }
+  .res-principal.con-alerta { border-color: var(--danger-border); }
+  .res-etq { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 600; color: var(--muted); }
+  .pastilla { font-size: .8rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; border: 1.5px solid; }
+  .pastilla.dia { color: var(--dia); background: var(--dia-bg); border-color: var(--dia-border); }
+  .pastilla.toma { color: var(--toma); background: var(--toma-bg); border-color: var(--toma-border); }
+  .res-big { margin: 4px 0 2px; font-size: clamp(2rem, 9vw, 2.75rem); font-weight: 800; line-height: 1.1; letter-spacing: -.01em; }
+  .res-big .u { font-size: .55em; font-weight: 700; }
+  .res-big .sep { color: var(--muted); font-weight: 400; padding: 0 .1em; }
+  .res-big .frec { font-size: .7em; font-weight: 800; color: var(--primary); }
+  .res-sub { margin: 0 0 10px; color: var(--muted); font-size: .95rem; overflow-wrap: anywhere; }
+
+  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+  .kv > div { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+  .kv dt { font-size: .82rem; color: var(--muted); font-weight: 600; }
+  .kv dd { margin: 2px 0 0; font-size: 1.08rem; font-weight: 700; overflow-wrap: anywhere; }
+
+  .res-redondeo {
+    background: var(--surface); border: 1.5px solid var(--border-strong); border-radius: 14px;
+    padding: 14px 16px; margin-bottom: 12px;
+  }
+  .res-redondeo h3 { margin: 0; font-size: 1rem; }
+  .res-redondeo h3 .muted { font-weight: 400; color: var(--muted); font-size: .9rem; }
+  .res-med { margin: 6px 0 10px; font-size: 1.7rem; font-weight: 800; }
+  .res-med .u { font-size: .6em; font-weight: 700; }
+  .res-med .frec { font-size: .75em; color: var(--primary); }
+
+  .insignia-desv { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1.5px solid; font-weight: 800; }
+  .desv-ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-border); }
+  .desv-aviso { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-border); }
+  .desv-alta { color: var(--danger); background: var(--danger-bg); border-color: var(--danger-border); }
+
+  .topes-ok {
+    background: var(--ok-bg); border: 1.5px solid var(--ok-border); border-radius: 12px;
+    padding: 10px 12px; margin-bottom: 12px;
+  }
+  .topes-ok p { margin: 2px 0; }
+  .topes-ok .t { font-weight: 700; color: var(--ok); }
+
+  .avisos { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+  .avisos li { border-radius: 10px; padding: 8px 12px 8px 34px; position: relative; font-size: .93rem; }
+  .avisos li::before { position: absolute; left: 11px; top: 8px; font-weight: 800; }
+  .avisos .aviso { background: var(--warn-bg); border: 1.5px solid var(--warn-border); }
+  .avisos .aviso::before { content: "!"; color: var(--warn); }
+  .avisos .alto { background: var(--danger-bg); border: 1.5px solid var(--danger-border); }
+  .avisos .alto::before { content: "!!"; color: var(--danger); left: 8px; }
+  .avisos .info { background: var(--info-bg); border: 1px solid var(--border); }
+  .avisos .info::before { content: "i"; color: var(--primary); left: 13px; }
+
+  /* ---------- Acciones ---------- */
+  .acciones { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin: 0 0 12px; }
+  .btn {
+    min-height: 52px; padding: 10px 14px; border-radius: 12px; font: inherit; font-weight: 700; font-size: 1rem;
+    cursor: pointer; border: 2px solid var(--primary); background: var(--primary); color: var(--primary-text);
+  }
+  .btn:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-sec { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
+  .btn-sec:hover:not(:disabled) { background: var(--surface-2); border-color: var(--text); color: var(--text); }
+  .btn.copiado { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
+  .btn.fallo { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+
+  .resumen-pre {
+    margin: 0; padding: 10px; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 8px;
+    background: var(--surface-2); border: 1px solid var(--border); font-family: var(--mono); font-size: .86rem;
+  }
+
+  .pasos { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+  .pasos li { padding-left: 2px; }
+  .pasos .t { display: block; font-weight: 700; font-size: .9rem; }
+  .pasos code {
+    display: block; margin-top: 2px; padding: 6px 8px; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere;
+    background: var(--surface-2); border: 1px solid var(--border); font-family: var(--mono); font-size: .88rem;
+  }
+  .muted { color: var(--muted); }
+
+  /* ---------- Barra fija móvil ---------- */
+  .barra-movil {
+    position: fixed; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 40;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 0;
+    padding: 10px 14px; border-radius: 14px; border: 2px solid var(--primary);
+    background: var(--surface); color: var(--text); box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+    font: inherit; text-align: left; cursor: pointer;
+  }
+  .barra-movil[hidden] { display: none; }
+  .barra-movil .bm-1 { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .barra-movil .bm-2 { font-size: .85rem; color: var(--muted); }
+  .barra-movil.alerta-barra { border-color: var(--danger-border); background: var(--danger-bg); }
+  @media (min-width: 920px) { .barra-movil { display: none !important; } body.con-barra { padding-bottom: 0; } }
+
+  /* ---------- Pie ---------- */
+  .pie { max-width: 1180px; margin: 0 auto; padding: 4px 14px 24px; font-size: .84rem; color: var(--muted); }
+  .pie p { margin: 6px 0; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+  @media print {
+    .cabecera button, .acciones, .barra-movil, .salto, #f-formulario details:not([open]) { display: none !important; }
+    body { background: #fff; color: #000; }
+    .col-res { position: static; max-height: none; overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<a class="salto" href="#resultados-titulo">Saltar al resultado</a>
+
+<header class="cabecera">
+  <div class="cabecera-in">
+    <div class="marca">
+      <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="14" fill="#0a58a8"/><path d="M27 13h10v14h14v10H37v14H27V37H13V27h14z" fill="#fff"/></svg>
+      <div>
+        <h1>Calculadora de dosis pediátricas</h1>
+        <p>Apoyo aritmético · funciona sin conexión · no guarda datos</p>
+      </div>
+    </div>
+    <button type="button" id="btn-tema" class="btn-tema" title="Alternar tema: automático → claro → oscuro"><span aria-hidden="true">◐</span> Tema: <span id="tema-txt">auto</span></button>
+  </div>
+</header>
+
+<noscript>
+  <p class="tarjeta" style="max-width:1180px;margin:14px auto;">Esta calculadora necesita JavaScript activado. Todo el cálculo se ejecuta localmente en su dispositivo.</p>
+</noscript>
+
+<main class="layout">
+  <!-- ======================= FORMULARIO ======================= -->
+  <form id="f-formulario" class="col-form" novalidate autocomplete="off" aria-label="Datos para el cálculo">
+
+    <section class="tarjeta" aria-labelledby="h-farmaco">
+      <h2 id="h-farmaco">Fármaco <span class="opc">(opcional)</span></h2>
+      <div class="campo">
+        <label for="preset">Ejemplo / preset</label>
+        <select id="preset" aria-describedby="preset-aviso">
+          <option value="">— Sin preset (entrada manual) —</option>
+        </select>
+        <p id="preset-aviso" class="nota nota-aviso" hidden></p>
+      </div>
+      <div class="campo">
+        <label for="farmaco">Nombre del fármaco</label>
+        <input type="text" id="farmaco" maxlength="80" autocomplete="off" spellcheck="false" placeholder="p. ej., Amoxicilina">
+      </div>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="h-paciente">
+      <h2 id="h-paciente">Paciente</h2>
+      <div class="campo">
+        <label for="peso">Peso</label>
+        <div class="afijo">
+          <input type="text" id="peso" inputmode="decimal" autocomplete="off" placeholder="p. ej., 18,5" aria-describedby="peso-ayuda peso-msg">
+          <span class="suf" aria-hidden="true">kg</span>
+        </div>
+        <p id="peso-ayuda" class="ayuda">En kilogramos. Admite coma o punto decimal.</p>
+        <p id="peso-msg" class="msg" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="h-dosis">
+      <h2 id="h-dosis">Dosis prescrita</h2>
+      <div class="fila">
+        <div class="campo">
+          <label for="dosis">Dosis por kg</label>
+          <div class="afijo">
+            <input type="text" id="dosis" inputmode="decimal" autocomplete="off" placeholder="p. ej., 80" aria-describedby="dosis-suf dosis-msg">
+            <span class="suf" id="dosis-suf">mg/kg/…</span>
+          </div>
+        </div>
+        <div class="campo">
+          <label for="unidad-dosis">Unidad</label>
+          <select id="unidad-dosis">
+            <option value="mg" selected>mg</option>
+            <option value="mcg">mcg</option>
+            <option value="UI">UI</option>
+          </select>
+        </div>
+      </div>
+      <p id="dosis-msg" class="msg" aria-live="polite"></p>
+
+      <fieldset class="seg-grupo" id="grupo-base" aria-describedby="eco-pauta">
+        <legend>¿La dosis es por kg y DÍA o por kg y TOMA? <span class="muted">(obligatorio)</span></legend>
+        <div class="seg-opciones">
+          <label class="seg seg-dia">
+            <input class="vh-input" type="radio" name="base" id="base-dia" value="dia">
+            <span class="seg-caja"><b>por kg y DÍA</b><small>Total diario, se reparte entre las tomas</small></span>
+          </label>
+          <label class="seg seg-toma">
+            <input class="vh-input" type="radio" name="base" id="base-toma" value="toma">
+            <span class="seg-caja"><b>por kg y TOMA</b><small>Cantidad en cada administración</small></span>
+          </label>
+        </div>
+        <p id="eco-pauta" class="eco"></p>
+      </fieldset>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="h-conc">
+      <h2 id="h-conc">Concentración disponible</h2>
+      <div class="fila-conc">
+        <div class="campo">
+          <label for="conc-cant" id="conc-cant-etq">Cantidad</label>
+          <input type="text" id="conc-cant" inputmode="decimal" autocomplete="off" placeholder="p. ej., 250" aria-describedby="conc-msg">
+        </div>
+        <div class="campo">
+          <label for="conc-unidad">Unidad</label>
+          <select id="conc-unidad">
+            <option value="mg" selected>mg</option>
+            <option value="mcg">mcg</option>
+            <option value="g">g</option>
+            <option value="UI">UI</option>
+            <option value="%">% p/v</option>
+          </select>
+        </div>
+        <div class="campo campo-vol">
+          <label for="conc-vol">en volumen (mL)</label>
+          <div class="afijo">
+            <input type="text" id="conc-vol" inputmode="decimal" autocomplete="off" placeholder="p. ej., 5" aria-describedby="conc-msg pct-nota">
+            <span class="suf" aria-hidden="true">mL</span>
+          </div>
+        </div>
+      </div>
+      <p id="pct-nota" class="nota" hidden>% p/v: <strong>1 % = 1 g/100 mL = 10 mg/mL</strong>. El volumen se fija en 1 mL.</p>
+      <p id="conc-msg" class="msg" aria-live="polite"></p>
+      <p class="conc-norm" id="conc-norm">Concentración por 1 mL: <strong>—</strong></p>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="h-frec">
+      <h2 id="h-frec">Frecuencia / pauta</h2>
+      <fieldset>
+        <legend class="sr-only">Frecuencia de administración</legend>
+        <div class="chips" id="chips-frecuencia">
+          <label class="chip"><input class="vh-input" type="radio" name="frecuencia" value="unica"><span>Dosis única</span></label>
+          <label class="chip"><input class="vh-input" type="radio" name="frecuencia" value="c24"><span>c/24 h</span></label>
+          <label class="chip"><input class="vh-input" type="radio" name="frecuencia" value="c12"><span>c/12 h</span></label>
+          <label class="chip"><input class="vh-input" type="radio" name="frecuencia" value="c8"><span>c/8 h</span></label>
+          <label class="chip"><input class="vh-input" type="radio" name="frecuencia" value="c6"><span>c/6 h</span></label>
+          <label class="chip"><input class="vh-input" type="radio" name="frecuencia" value="c4"><span>c/4 h</span></label>
+          <label class="chip"><input class="vh-input" type="radio" name="frecuencia" value="personalizada"><span>Personalizada</span></label>
+        </div>
+      </fieldset>
+      <div class="campo" id="campo-tomas" hidden style="margin-top:10px">
+        <label for="tomas">Número de tomas al día</label>
+        <div class="afijo">
+          <input type="text" id="tomas" inputmode="numeric" autocomplete="off" placeholder="p. ej., 5" aria-describedby="tomas-msg">
+          <span class="suf" aria-hidden="true">tomas/día</span>
+        </div>
+        <p id="tomas-msg" class="msg" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="h-paso">
+      <h2 id="h-paso">Paso de redondeo de jeringa</h2>
+      <fieldset aria-describedby="paso-ayuda">
+        <legend class="sr-only">Paso de redondeo del volumen</legend>
+        <div class="chips">
+          <label class="chip"><input class="vh-input" type="radio" name="paso" value="auto" checked><span>Automático</span></label>
+          <label class="chip"><input class="vh-input" type="radio" name="paso" value="0.05"><span>0,05 mL</span></label>
+          <label class="chip"><input class="vh-input" type="radio" name="paso" value="0.1"><span>0,1 mL</span></label>
+          <label class="chip"><input class="vh-input" type="radio" name="paso" value="0.2"><span>0,2 mL</span></label>
+          <label class="chip"><input class="vh-input" type="radio" name="paso" value="0.5"><span>0,5 mL</span></label>
+          <label class="chip"><input class="vh-input" type="radio" name="paso" value="1"><span>1,0 mL</span></label>
+        </div>
+      </fieldset>
+      <p id="paso-ayuda" class="ayuda">Automático: 0,1 mL si el volumen es &lt; 5 mL; 0,5 mL si es ≥ 5 mL. Ajústelo a la graduación real de la jeringa.</p>
+    </section>
+
+    <details class="tarjeta" id="limites">
+      <summary>Límites de seguridad manuales <span class="muted" style="font-weight:400">(opcional)</span> <span class="insignia" id="limites-insignia"></span></summary>
+      <p class="ayuda" style="margin-top:0">La calculadora <strong>no incluye topes predefinidos</strong>. Introdúzcalos tras verificarlos en la ficha técnica o en su protocolo. Unidad: la de la dosis.</p>
+      <div class="campo">
+        <label for="max-toma">Dosis máxima por toma</label>
+        <div class="afijo">
+          <input type="text" id="max-toma" inputmode="decimal" autocomplete="off" aria-describedby="max-toma-msg">
+          <span class="suf" id="max-toma-suf">mg/toma</span>
+        </div>
+        <p id="max-toma-msg" class="msg" aria-live="polite"></p>
+      </div>
+      <div class="campo">
+        <label for="max-dia">Dosis máxima diaria</label>
+        <div class="afijo">
+          <input type="text" id="max-dia" inputmode="decimal" autocomplete="off" aria-describedby="max-dia-msg">
+          <span class="suf" id="max-dia-suf">mg/día</span>
+        </div>
+        <p id="max-dia-msg" class="msg" aria-live="polite"></p>
+      </div>
+    </details>
+  </form>
+
+  <!-- ======================= RESULTADOS ======================= -->
+  <section class="col-res" aria-labelledby="resultados-titulo">
+    <h2 id="resultados-titulo" class="res-titulo" tabindex="-1">Resultado</h2>
+    <div id="resultados" aria-live="polite">
+      <div id="r-errores"></div>
+      <div id="r-faltan"></div>
+      <div id="r-alertas"></div>
+      <div id="r-principal"></div>
+      <div id="r-redondeo"></div>
+      <div id="r-topes"></div>
+      <div id="r-avisos"></div>
+    </div>
+
+    <div class="acciones">
+      <button type="button" class="btn" id="btn-copiar" disabled><span class="btn-txt">Copiar resumen</span></button>
+      <button type="button" class="btn btn-sec" id="btn-limpiar">Limpiar</button>
+    </div>
+
+    <details class="tarjeta" id="det-resumen">
+      <summary>Ver texto que se copiará</summary>
+      <pre class="resumen-pre" id="resumen-pre">—</pre>
+    </details>
+
+    <details class="tarjeta" id="det-pasos">
+      <summary>Desarrollo paso a paso</summary>
+      <div id="pasos-cuerpo"><p class="muted">Complete los datos para ver el desarrollo.</p></div>
+    </details>
+  </section>
+</main>
+
+<footer class="pie">
+  <p><strong>Aviso clínico:</strong> herramienta de apoyo aritmético. No sustituye el juicio clínico ni la ficha técnica vigente (<a href="https://cima.aemps.es" target="_blank" rel="noopener noreferrer">CIMA-AEMPS</a>). Verifique siempre fármaco, presentación, dosis, intervalo y dosis máximas antes de prescribir o administrar.</p>
+  <p><strong>Privacidad:</strong> todo se calcula en su dispositivo; sin conexión a red ni telemetría. No se guardan datos de pacientes (solo la preferencia de tema). · Licencia MIT · v1.0.0</p>
+</footer>
+
+<button type="button" id="barra-movil" class="barra-movil" hidden>
+  <span class="bm-1" id="bm-1"></span>
+  <span class="bm-2" id="bm-2"></span>
+</button>
+
+<div id="sr-estado" class="sr-only" role="status" aria-live="polite"></div>
+
+<script id="app">
+'use strict';
+
+/* =====================================================================
+ * PRESETS DE EJEMPLO (CONFIGURABLES)
+ * ---------------------------------------------------------------------
+ * ⚠ TODOS ESTÁN MARCADOS `revisado: false`.
+ * Son EJEMPLOS para agilizar la entrada de datos, NO recomendaciones.
+ * Antes de usar cualquiera en la práctica, VERIFICAR frente a:
+ *   - la ficha técnica vigente del medicamento (CIMA-AEMPS), y
+ *   - los protocolos/guías locales para la indicación concreta.
+ * Tras revisarlo, cambiar `revisado: true` y documentar `fuente`,
+ * `revisadoPor` y `fechaRevision`.
+ * Los presets NO incluyen dosis máximas: los topes se introducen SIEMPRE
+ * manualmente en «Límites de seguridad». Al cargar un preset NO se
+ * rellena el peso ni los topes.
+ *
+ * Campos:
+ *   id            identificador único (sin espacios)
+ *   nombre        texto del desplegable
+ *   farmaco       texto que se copia al campo «Nombre del fármaco»
+ *   dosis         número (dosis por kg)
+ *   unidadDosis   'mg' | 'mcg' | 'UI'
+ *   base          'dia' (por kg y DÍA) | 'toma' (por kg y TOMA)
+ *   concCantidad  número
+ *   concUnidad    'mg' | 'mcg' | 'g' | 'UI' | '%'
+ *   concVolumen   número en mL (se ignora si concUnidad es '%')
+ *   frecuencia    'unica' | 'c24' | 'c12' | 'c8' | 'c6' | 'c4' | 'personalizada'
+ *   tomas         nº de tomas/día (solo si frecuencia es 'personalizada')
+ *   revisado      false hasta revisión documentada
+ *   fuente, revisadoPor, fechaRevision   trazabilidad de la revisión
+ *   nota          texto breve que se muestra al cargar el preset
+ * ===================================================================== */
+const PRESETS = [
+  {
+    id: 'amoxicilina-250-5',
+    nombre: 'Amoxicilina 250 mg/5 mL (susp. oral)',
+    farmaco: 'Amoxicilina',
+    dosis: 80, unidadDosis: 'mg', base: 'dia',
+    concCantidad: 250, concUnidad: 'mg', concVolumen: 5,
+    frecuencia: 'c8',
+    revisado: false, // VERIFICAR dosis/intervalo frente a ficha técnica (CIMA-AEMPS) y guía local
+    fuente: '', revisadoPor: '', fechaRevision: '',
+    nota: 'Ejemplo de pauta a dosis altas por kg y día; la dosis depende de la indicación.'
+  },
+  {
+    id: 'amoxicilina-clavulanico-100-12-5',
+    nombre: 'Amoxicilina/ácido clavulánico 100/12,5 mg/mL (8:1)',
+    farmaco: 'Amoxicilina/ácido clavulánico (8:1)',
+    dosis: 80, unidadDosis: 'mg', base: 'dia',
+    concCantidad: 100, concUnidad: 'mg', concVolumen: 1,
+    frecuencia: 'c8',
+    revisado: false, // VERIFICAR frente a ficha técnica; dosis expresada como amoxicilina
+    fuente: '', revisadoPor: '', fechaRevision: '',
+    nota: 'Dosis y concentración expresadas como amoxicilina. Compruebe también la dosis de clavulánico resultante.'
+  },
+  {
+    id: 'ibuprofeno-20',
+    nombre: 'Ibuprofeno 20 mg/mL (100 mg/5 mL)',
+    farmaco: 'Ibuprofeno',
+    dosis: 10, unidadDosis: 'mg', base: 'toma',
+    concCantidad: 100, concUnidad: 'mg', concVolumen: 5,
+    frecuencia: 'c8',
+    revisado: false, // VERIFICAR dosis por toma, intervalo y máximo diario en ficha técnica
+    fuente: '', revisadoPor: '', fechaRevision: '',
+    nota: 'Ejemplo de pauta por kg y toma.'
+  },
+  {
+    id: 'ibuprofeno-40',
+    nombre: 'Ibuprofeno 40 mg/mL (200 mg/5 mL)',
+    farmaco: 'Ibuprofeno',
+    dosis: 10, unidadDosis: 'mg', base: 'toma',
+    concCantidad: 200, concUnidad: 'mg', concVolumen: 5,
+    frecuencia: 'c8',
+    revisado: false, // VERIFICAR dosis por toma, intervalo y máximo diario en ficha técnica
+    fuente: '', revisadoPor: '', fechaRevision: '',
+    nota: 'Ejemplo de pauta por kg y toma. Presentación al doble de concentración que la de 20 mg/mL.'
+  },
+  {
+    id: 'paracetamol-100',
+    nombre: 'Paracetamol 100 mg/mL (solución oral)',
+    farmaco: 'Paracetamol',
+    dosis: 15, unidadDosis: 'mg', base: 'toma',
+    concCantidad: 100, concUnidad: 'mg', concVolumen: 1,
+    frecuencia: 'c6',
+    revisado: false, // VERIFICAR dosis por toma, intervalo y máximo diario en ficha técnica
+    fuente: '', revisadoPor: '', fechaRevision: '',
+    nota: 'Presentación concentrada (100 mg/mL): extreme la verificación del volumen y del dispositivo dosificador.'
+  },
+  {
+    id: 'dexametasona-1',
+    nombre: 'Dexametasona 1 mg/mL (fórmula magistral oral)',
+    farmaco: 'Dexametasona',
+    dosis: 0.15, unidadDosis: 'mg', base: 'toma',
+    concCantidad: 1, concUnidad: 'mg', concVolumen: 1,
+    frecuencia: 'unica',
+    revisado: false, // VERIFICAR dosis según indicación; la concentración de la fórmula varía según el centro
+    fuente: '', revisadoPor: '', fechaRevision: '',
+    nota: 'La concentración de las fórmulas magistrales varía entre centros: compruébela en el envase.'
+  }
+];
+
+/* =====================================================================
+ * PARÁMETROS DE LA INTERFAZ (umbrales orientativos de AVISO, no topes
+ * clínicos). Ajustables por el servicio que adopte la herramienta.
+ * ===================================================================== */
+const CONFIG = Object.freeze({
+  PESO_AVISO_MIN_KG: 1,        // aviso no bloqueante por debajo
+  PESO_AVISO_MAX_KG: 50,       // aviso no bloqueante por encima
+  VOL_ORAL_AVISO_ML: 15,       // aviso si el volumen por toma supera este valor
+  VOL_PEQUENO_AVISO_ML: 0.2,   // aviso de volumen muy pequeño (precisión de medida)
+  DESV_AVISO_PCT: 5,           // desviación por redondeo que genera aviso
+  DESV_ALTA_PCT: 10,           // desviación por redondeo que genera aviso destacado
+  PASO_AUTO_UMBRAL_ML: 5,
+  PASO_AUTO_MENOR_ML: 0.1,
+  PASO_AUTO_MAYOR_ML: 0.5,
+  PASOS_MANUALES_ML: [0.05, 0.1, 0.2, 0.5, 1],
+  MAX_TOMAS_DIA: 24
+});
+
+/* =====================================================================
+ * MOTOR DE CÁLCULO — funciones puras, sin acceso al DOM.
+ * Entrada: cadenas tal y como las escribe el usuario (o números).
+ * Salida: objeto con estado, errores, avisos, resultados numéricos,
+ * desarrollo paso a paso y texto de resumen.
+ * ===================================================================== */
+
+/* Unidades: todas las masas se convierten a mcg (enteros exactos) para operar. */
+const UNIDADES_DOSIS = Object.freeze({
+  mg:  { dim: 'masa', aBase: 1000 },
+  mcg: { dim: 'masa', aBase: 1 },
+  UI:  { dim: 'ui',   aBase: 1 }
+});
+const UNIDADES_CONC = Object.freeze({
+  mg:  { dim: 'masa', aBase: 1000,  natural: 'mg',  etiqueta: 'mg' },
+  mcg: { dim: 'masa', aBase: 1,     natural: 'mcg', etiqueta: 'mcg' },
+  g:   { dim: 'masa', aBase: 1e6,   natural: 'mg',  etiqueta: 'g' },
+  UI:  { dim: 'ui',   aBase: 1,     natural: 'UI',  etiqueta: 'UI' },
+  '%': { dim: 'masa', aBase: 10000, natural: 'mg',  etiqueta: '% p/v' } // 1 % p/v = 10 mg/mL = 10.000 mcg/mL
+});
+const FRECUENCIAS = Object.freeze({
+  unica:         { tomas: 1, etiqueta: 'Dosis única', larga: 'dosis única', unica: true },
+  c24:           { tomas: 1, etiqueta: 'c/24 h', larga: 'cada 24 horas' },
+  c12:           { tomas: 2, etiqueta: 'c/12 h', larga: 'cada 12 horas' },
+  c8:            { tomas: 3, etiqueta: 'c/8 h',  larga: 'cada 8 horas' },
+  c6:            { tomas: 4, etiqueta: 'c/6 h',  larga: 'cada 6 horas' },
+  c4:            { tomas: 6, etiqueta: 'c/4 h',  larga: 'cada 4 horas' },
+  personalizada: { tomas: null, etiqueta: null, larga: null }
+});
+
+/* --- Aritmética decimal segura --------------------------------------- */
+
+/** Elimina el ruido binario de coma flotante (p. ej., 0,1 + 0,2). 12 cifras significativas. */
+function limpiar(x) {
+  return (typeof x === 'number' && isFinite(x)) ? parseFloat(x.toPrecision(12)) : x;
+}
+
+/**
+ * Redondeo decimal "half-up" (0,5 se aleja del cero) sin artefactos binarios:
+ * desplaza la coma en notación exponencial (texto) en lugar de multiplicar.
+ * redondear(1.275, 2) → 1.28 (Math.round(1.275 * 100) / 100 daría 1.27).
+ */
+function redondear(x, decimales) {
+  if (typeof x !== 'number' || !isFinite(x)) return x;
+  const c = limpiar(x);
+  if (c === 0) return 0;
+  const signo = c < 0 ? -1 : 1;
+  const partes = Math.abs(c).toExponential().split('e');
+  const desplazado = Math.round(Number(partes[0] + 'e' + (Number(partes[1]) + decimales)));
+  const partes2 = desplazado.toExponential().split('e');
+  const r = signo * Number(partes2[0] + 'e' + (Number(partes2[1]) - decimales));
+  return r === 0 ? 0 : r; // evita -0
+}
+
+/* --- Formato español (coma decimal, punto de miles) ------------------- */
+
+/** Formatea con un máximo y un mínimo de decimales; agrupa miles con punto (1.440). */
+function fmtNum(x, maxDec, minDec) {
+  if (typeof x !== 'number' || !isFinite(x)) return '—';
+  const min = minDec || 0;
+  const r = redondear(x, maxDec);
+  const neg = r < 0;
+  const txt = Math.abs(r).toFixed(maxDec);
+  const partes = txt.split('.');
+  let ent = partes[0];
+  let dec = partes[1] || '';
+  while (dec.length > min && dec.charAt(dec.length - 1) === '0') dec = dec.slice(0, -1);
+  ent = ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return (neg ? '-' : '') + ent + (dec ? ',' + dec : '');
+}
+
+/** Decimales necesarios para `cifras` cifras significativas (nunca redondea la parte entera). */
+function decimalesSignificativos(x, cifras) {
+  const a = Math.abs(limpiar(x));
+  if (!a || !isFinite(a)) return 0;
+  const exp = Math.floor(Math.log10(a));
+  return Math.max(0, cifras - 1 - exp);
+}
+/** Decimales según magnitud: ≥100 → 1; ≥10 → 2; ≥1 → 3; <1 → 3 cifras significativas. */
+function decimalesMagnitud(x) {
+  const a = Math.abs(x);
+  if (a >= 100) return 1;
+  if (a >= 10) return 2;
+  if (a >= 1) return 3;
+  return Math.min(6, decimalesSignificativos(a, 3));
+}
+function decimalesDePaso(paso) {
+  const s = String(paso);
+  const i = s.indexOf('.');
+  return Math.max(1, i === -1 ? 0 : s.length - i - 1);
+}
+
+/* minDec = 1 → formato de pantalla (p. ej., 3,0 mL); minDec = 0 → formato para órdenes (3 mL). */
+const fmtEntrada = (x) => fmtNum(x, 6, 0);
+const fmtDosis = (x) => fmtNum(x, decimalesMagnitud(x), 0);
+const fmtPorKg = (x) => fmtNum(x, Math.min(6, decimalesSignificativos(x, 3)), 0);
+const fmtVol = (x, minDec) => fmtNum(x, 2, minDec === undefined ? 1 : minDec);
+const fmtVolPaso = (x, paso, minDec) => fmtNum(x, decimalesDePaso(paso), minDec === undefined ? decimalesDePaso(paso) : minDec);
+const fmtPaso = (p) => fmtNum(p, 2, 1);
+function fmtPct(x, minDec) {
+  const r = redondear(x, 1);
+  const m = minDec === undefined ? 1 : minDec;
+  if (r === 0) return fmtNum(0, 1, m) + ' %';
+  return (r > 0 ? '+' : '-') + fmtNum(Math.abs(r), 1, m) + ' %';
+}
+
+/* --- Lectura de números ---------------------------------------------- */
+
+/**
+ * Interpreta un número escrito con coma o punto decimal.
+ * Rechaza separadores de miles y avisa de formatos ambiguos como «1.500»
+ * (¿mil quinientos o uno coma cinco?), un error típico en castellano.
+ */
+function parseDecimal(raw) {
+  const s = (raw === null || raw === undefined) ? '' : String(raw).trim().replace(/\s+/g, '');
+  if (s === '') return { vacio: true, valido: false, valor: null, msg: '' };
+  if (/^[+-]?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) {
+    return {
+      vacio: false, valido: false, valor: NaN,
+      msg: 'formato ambiguo («' + s + '» puede leerse como miles). Escriba sin separador de miles (p. ej., 1500) o use coma decimal (p. ej., 1,5).'
+    };
+  }
+  if (!/^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/.test(s)) {
+    return { vacio: false, valido: false, valor: NaN, msg: 'número no válido. Use solo cifras y una coma (o punto) decimal, sin separador de miles.' };
+  }
+  const v = Number(s.replace(',', '.'));
+  if (!isFinite(v)) return { vacio: false, valido: false, valor: NaN, msg: 'número no válido.' };
+  return { vacio: false, valido: true, valor: v, msg: '' };
+}
+
+/* --- Utilidades de etiquetas ------------------------------------------ */
+const mayus = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const esNum = (v) => typeof v === 'number' && isFinite(v);
+function etiquetaPersonalizada(n) { return (24 % n === 0) ? 'c/' + (24 / n) + ' h' : n + ' tomas/día'; }
+function tomasTxt(n) { return n === 1 ? '1 toma/día' : n + ' tomas/día'; }
+/** Unidad para texto de órdenes: «UI» es una abreviatura propensa a error (ISMP / Joint Commission). */
+function unidadOrden(u) { return u === 'UI' ? 'unidades internacionales' : u; }
+
+/** Concentración normalizada por 1 mL para la vista en vivo (puede llamarse con datos incompletos). */
+function describirConcentracion(e) {
+  const uc = UNIDADES_CONC[e.concUnidad];
+  const ud = UNIDADES_DOSIS[e.unidadDosis];
+  if (!uc) return null;
+  const cant = parseDecimal(e.concCantidad);
+  const vol = e.concUnidad === '%' ? { valido: true, valor: 1 } : parseDecimal(e.concVolumen);
+  if (!cant.valido || !vol.valido || cant.valor <= 0 || vol.valor <= 0) return null;
+  const nat = uc.natural;
+  const porMlNat = limpiar(cant.valor * uc.aBase / UNIDADES_DOSIS[nat].aBase / vol.valor);
+  let texto = fmtDosis(porMlNat) + ' ' + nat + '/mL';
+  if (e.concUnidad === '%') texto = fmtEntrada(cant.valor) + ' % p/v = ' + texto;
+  let incompatible = false;
+  if (ud && ud.dim !== uc.dim) incompatible = true;
+  else if (ud && e.unidadDosis !== nat) {
+    const enDosis = limpiar(cant.valor * uc.aBase / ud.aBase / vol.valor);
+    texto += ' = ' + fmtDosis(enDosis) + ' ' + e.unidadDosis + '/mL';
+  }
+  return { texto: texto, incompatible: incompatible };
+}
+
+/** Texto de presentación tal y como se introdujo (p. ej., «250 mg/5 mL»). */
+function textoPresentacion(c) {
+  if (c.unidad === '%') return fmtEntrada(c.cantidad) + ' % p/v';
+  const u = UNIDADES_CONC[c.unidad].etiqueta;
+  return fmtEntrada(c.cantidad) + ' ' + u + '/' + (c.volumen === 1 ? '' : fmtEntrada(c.volumen) + ' ') + 'mL';
+}
+
+/**
+ * MOTOR PRINCIPAL.
+ * @param {object} e  { farmaco, peso, dosis, unidadDosis, base, concCantidad, concUnidad,
+ *                      concVolumen, frecuencia, tomas, paso, maxToma, maxDia }
+ */
+function calcular(e) {
+  e = e || {};
+  const res = { estado: 'incompleto', faltan: [], errores: [], avisos: [], campos: {}, r: null, pasos: [], resumen: '' };
+  const marcar = (campo, tipo, msg) => {
+    if (!res.campos[campo]) res.campos[campo] = {};
+    if (!res.campos[campo][tipo]) res.campos[campo][tipo] = msg;
+  };
+  const error = (campo, msg) => { res.errores.push({ campo: campo, msg: msg }); marcar(campo, 'error', msg); };
+  const aviso = (msg, nivel, campo) => { res.avisos.push({ nivel: nivel || 'aviso', msg: msg }); if (campo) marcar(campo, 'aviso', msg); };
+
+  function leer(campo, nombre, opciones) {
+    const op = opciones || {};
+    const p = parseDecimal(e[campo]);
+    if (p.vacio) { if (op.requerido !== false) res.faltan.push(nombre); return null; }
+    if (!p.valido) { error(campo, mayus(nombre) + ': ' + p.msg); return NaN; }
+    if (p.valor <= 0) { error(campo, op.msgCero || (mayus(nombre) + ': debe ser mayor que 0.')); return NaN; }
+    return p.valor;
+  }
+
+  /* 1. Lectura y validación de entradas */
+  const peso = leer('peso', 'peso', { msgCero: 'El peso debe ser mayor que 0 kg.' });
+  const unidadDosis = UNIDADES_DOSIS[e.unidadDosis] ? e.unidadDosis : null;
+  if (!unidadDosis) error('unidadDosis', 'Unidad de dosis no válida.');
+  const dosis = leer('dosis', 'dosis');
+  const base = (e.base === 'dia' || e.base === 'toma') ? e.base : null;
+  if (!base) res.faltan.push('pauta por kg y DÍA o por kg y TOMA');
+  const concUnidad = UNIDADES_CONC[e.concUnidad] ? e.concUnidad : null;
+  if (!concUnidad) error('concUnidad', 'Unidad de concentración no válida.');
+  const concCant = leer('concCantidad', 'cantidad de la concentración');
+  const esPct = concUnidad === '%';
+  const concVol = esPct ? 1 : leer('concVolumen', 'volumen de la presentación');
+  if (unidadDosis && concUnidad && UNIDADES_DOSIS[unidadDosis].dim !== UNIDADES_CONC[concUnidad].dim) {
+    error('unidades', 'Unidades incompatibles: la dosis está en ' + unidadDosis + ' y la concentración en ' +
+      UNIDADES_CONC[concUnidad].etiqueta + '. No se puede convertir entre masa y UI sin un factor específico del fármaco: revise las unidades.');
+  }
+
+  let n = null, frecEtiqueta = '', unica = false;
+  const frec = FRECUENCIAS[e.frecuencia] ? e.frecuencia : null;
+  if (!frec) {
+    res.faltan.push('frecuencia');
+  } else if (frec === 'personalizada') {
+    const t = leer('tomas', 'número de tomas al día');
+    if (esNum(t)) {
+      if (!Number.isInteger(t) || t > CONFIG.MAX_TOMAS_DIA) {
+        error('tomas', 'Número de tomas al día: debe ser un número entero entre 1 y ' + CONFIG.MAX_TOMAS_DIA + '.');
+      } else { n = t; frecEtiqueta = etiquetaPersonalizada(t); }
+    }
+  } else {
+    n = FRECUENCIAS[frec].tomas; frecEtiqueta = FRECUENCIAS[frec].etiqueta; unica = !!FRECUENCIAS[frec].unica;
+  }
+
+  let pasoAuto = true, pasoManual = null;
+  if (e.paso !== undefined && e.paso !== null && e.paso !== '' && e.paso !== 'auto') {
+    const pv = Number(String(e.paso).replace(',', '.'));
+    if (CONFIG.PASOS_MANUALES_ML.indexOf(pv) === -1) error('paso', 'Paso de redondeo no válido.');
+    else { pasoAuto = false; pasoManual = pv; }
+  }
+
+  const maxToma = leer('maxToma', 'dosis máxima por toma', { requerido: false });
+  const maxDia = leer('maxDia', 'dosis máxima diaria', { requerido: false });
+
+  if (esNum(peso) && peso > 0) {
+    if (peso < CONFIG.PESO_AVISO_MIN_KG) {
+      aviso('Peso < ' + fmtEntrada(CONFIG.PESO_AVISO_MIN_KG) + ' kg: compruebe el dato (¿gramos en lugar de kg?) y use referencias neonatales específicas.', 'aviso', 'peso');
+    } else if (peso > CONFIG.PESO_AVISO_MAX_KG) {
+      aviso('Peso > ' + fmtEntrada(CONFIG.PESO_AVISO_MAX_KG) + ' kg: compruebe el dato; con pesos altos la dosis por kg puede superar la dosis máxima de adulto.', 'aviso', 'peso');
+    }
+  }
+
+  if (res.errores.length) { res.estado = 'error'; return res; }
+  if (res.faltan.length) { res.estado = 'incompleto'; return res; }
+
+  /* 2. Concentración en la unidad de la dosis, por 1 mL */
+  const UD = UNIDADES_DOSIS[unidadDosis];
+  const UC = UNIDADES_CONC[concUnidad];
+  const conc = limpiar(concCant * UC.aBase / UD.aBase / concVol);
+  const natural = UC.natural;
+  const concNat = limpiar(concCant * UC.aBase / UNIDADES_DOSIS[natural].aBase / concVol);
+
+  /* 3. Dosis objetivo */
+  let dosisDia, dosisToma, porKgDia, porKgToma;
+  if (base === 'dia') {
+    dosisDia = limpiar(dosis * peso);
+    dosisToma = limpiar(dosisDia / n);
+    porKgDia = dosis;
+    porKgToma = limpiar(dosis / n);
+  } else {
+    dosisToma = limpiar(dosis * peso);
+    dosisDia = limpiar(dosisToma * n);
+    porKgToma = dosis;
+    porKgDia = limpiar(dosis * n);
+  }
+
+  /* 4. Volúmenes exactos */
+  const volToma = limpiar(dosisToma / conc);
+  const volDia = limpiar(dosisDia / conc);
+
+  /* 5. Redondeo práctico de jeringa */
+  const pasoPara = (v) => pasoAuto ? (v < CONFIG.PASO_AUTO_UMBRAL_ML ? CONFIG.PASO_AUTO_MENOR_ML : CONFIG.PASO_AUTO_MAYOR_ML) : pasoManual;
+  const paso = pasoPara(volToma);
+  const cociente = limpiar(volToma / paso);
+  const k = redondear(cociente, 0);
+  const red = { paso: paso, auto: pasoAuto, cociente: cociente, k: k, cero: k <= 0 };
+  if (!red.cero) {
+    red.volToma = limpiar(k * paso);
+    red.volDia = limpiar(red.volToma * n);
+    red.realToma = limpiar(red.volToma * conc);
+    red.realDia = limpiar(red.realToma * n);
+    red.realKgToma = limpiar(red.realToma / peso);
+    red.realKgDia = limpiar(red.realDia / peso);
+    red.desv = limpiar((red.realToma - dosisToma) / dosisToma * 100);
+  }
+
+  /* 6. Límites manuales (nunca sustituyen el cálculo original) */
+  const supera = (a, b) => a > b * (1 + 1e-9);
+  const haciaAbajo = (v) => {
+    const p = pasoPara(v);
+    return { paso: p, vol: limpiar(Math.floor(limpiar(v / p)) * p) };
+  };
+  const topes = { toma: null, dia: null };
+  if (esNum(maxToma)) {
+    const t = { max: maxToma, supera: supera(dosisToma, maxToma) };
+    t.vol = limpiar(maxToma / conc);
+    t.abajo = haciaAbajo(t.vol);
+    t.kg = limpiar(maxToma / peso);
+    t.pct = limpiar(dosisToma / maxToma * 100);
+    if (t.supera) { t.exceso = limpiar(dosisToma - maxToma); t.excesoPct = limpiar(t.exceso / maxToma * 100); }
+    t.superaRedondeo = !t.supera && !red.cero && supera(red.realToma, maxToma);
+    topes.toma = t;
+  }
+  if (esNum(maxDia)) {
+    const d = { max: maxDia, supera: supera(dosisDia, maxDia) };
+    d.volDia = limpiar(maxDia / conc);
+    d.tomaMax = limpiar(maxDia / n);
+    d.volToma = limpiar(d.tomaMax / conc);
+    d.abajo = haciaAbajo(d.volToma);
+    d.kg = limpiar(maxDia / peso);
+    d.pct = limpiar(dosisDia / maxDia * 100);
+    if (d.supera) { d.exceso = limpiar(dosisDia - maxDia); d.excesoPct = limpiar(d.exceso / maxDia * 100); }
+    d.superaRedondeo = !d.supera && !red.cero && supera(red.realDia, maxDia);
+    topes.dia = d;
+  }
+
+  /* 7. Avisos orientativos */
+  if (esNum(maxToma) && esNum(maxDia) && maxToma > maxDia) {
+    aviso('El tope por toma introducido es mayor que el tope diario: revise los límites.', 'aviso');
+  }
+  if (volToma > CONFIG.VOL_ORAL_AVISO_ML) {
+    aviso('Si la vía es oral: ' + fmtVol(volToma) + ' mL por toma supera ' + fmtEntrada(CONFIG.VOL_ORAL_AVISO_ML) +
+      ' mL. Compruebe la tolerancia y valore una presentación más concentrada o fraccionar la toma.', 'aviso');
+  }
+  if (volToma < CONFIG.VOL_PEQUENO_AVISO_ML) {
+    aviso('Volumen por toma muy pequeño (< ' + fmtVol(CONFIG.VOL_PEQUENO_AVISO_ML, 0) +
+      ' mL): mayor riesgo de error de medida. Valore jeringa de 1 mL con graduación fina o una presentación menos concentrada.', 'aviso');
+  }
+  if (red.cero) {
+    aviso('El volumen exacto (' + fmtNum(volToma, 4, 0) + ' mL) es menor que medio paso de jeringa (' + fmtPaso(paso) +
+      ' mL): el redondeo daría 0 mL. Elija un paso menor.', 'alto');
+  } else if (Math.abs(red.desv) > CONFIG.DESV_ALTA_PCT) {
+    aviso('Desviación por redondeo de ' + fmtPct(red.desv) + ' (> ' + CONFIG.DESV_ALTA_PCT + ' %): elija un paso de jeringa menor o una presentación más adecuada.', 'alto');
+  } else if (Math.abs(red.desv) > CONFIG.DESV_AVISO_PCT) {
+    aviso('Desviación por redondeo de ' + fmtPct(red.desv) + ' (> ' + CONFIG.DESV_AVISO_PCT + ' %): valore un paso de jeringa menor.', 'aviso');
+  }
+  if (unica && base === 'dia') {
+    aviso('Ha elegido «por kg y DÍA» con dosis única: se administra toda la dosis diaria en una sola toma. Compruebe que es lo pretendido.', 'info');
+  }
+
+  res.r = {
+    farmaco: (e.farmaco || '').toString().trim(),
+    peso: peso, unidad: unidadDosis, base: base, dosisEntrada: dosis,
+    n: n, frecuencia: frec, frecEtiqueta: frecEtiqueta, unica: unica,
+    conc: { cantidad: concCant, unidad: concUnidad, volumen: concVol, porMl: conc, porMlNatural: concNat, unidadNatural: natural },
+    dosisDia: dosisDia, dosisToma: dosisToma, porKgDia: porKgDia, porKgToma: porKgToma,
+    volToma: volToma, volDia: volDia, red: red, topes: topes
+  };
+  res.estado = 'ok';
+  res.pasos = construirPasos(res.r);
+  res.resumen = construirResumen(res.r);
+  return res;
+}
+
+/** Desarrollo paso a paso con los números sustituidos (para auditar el cálculo). */
+function construirPasos(r) {
+  const u = r.unidad, P = [], c = r.conc, red = r.red;
+  const peso = fmtEntrada(r.peso);
+  P.push({ t: 'Peso', f: peso + ' kg' });
+
+  if (c.unidad === '%') {
+    P.push({ t: 'Concentración', f: fmtEntrada(c.cantidad) + ' % p/v × 10 mg/mL por cada 1 % = ' + fmtDosis(c.porMlNatural) + ' mg/mL' });
+  } else {
+    const directa = limpiar(c.cantidad / c.volumen);
+    P.push({ t: 'Concentración', f: fmtEntrada(c.cantidad) + ' ' + c.unidad + ' ÷ ' + fmtEntrada(c.volumen) + ' mL = ' + fmtDosis(directa) + ' ' + c.unidad + '/mL' });
+    if (c.unidad === 'g') P.push({ t: 'Conversión', f: fmtDosis(directa) + ' g/mL × 1.000 mg/g = ' + fmtDosis(c.porMlNatural) + ' mg/mL' });
+  }
+  if (c.unidadNatural !== u) {
+    const op = (c.unidadNatural === 'mg' && u === 'mcg') ? '× 1.000 mcg/mg' : '÷ 1.000 mcg/mg';
+    P.push({ t: 'Conversión a la unidad de la dosis', f: fmtDosis(c.porMlNatural) + ' ' + c.unidadNatural + '/mL ' + op + ' = ' + fmtDosis(c.porMl) + ' ' + u + '/mL' });
+  }
+
+  const dIn = fmtEntrada(r.dosisEntrada);
+  if (r.unica) {
+    P.push({ t: 'Dosis', f: dIn + ' ' + u + '/kg' + (r.base === 'dia' ? '/día' : '') + ' × ' + peso + ' kg = ' + fmtDosis(r.dosisToma) + ' ' + u + ' (dosis única)' });
+  } else if (r.base === 'dia') {
+    P.push({ t: 'Dosis diaria', f: dIn + ' ' + u + '/kg/día × ' + peso + ' kg = ' + fmtDosis(r.dosisDia) + ' ' + u + '/día' });
+    P.push({ t: 'Dosis por toma', f: fmtDosis(r.dosisDia) + ' ' + u + '/día ÷ ' + tomasTxt(r.n) + ' = ' + fmtDosis(r.dosisToma) + ' ' + u + '/toma' });
+  } else {
+    P.push({ t: 'Dosis por toma', f: dIn + ' ' + u + '/kg/toma × ' + peso + ' kg = ' + fmtDosis(r.dosisToma) + ' ' + u + '/toma' });
+    P.push({ t: 'Dosis diaria', f: fmtDosis(r.dosisToma) + ' ' + u + '/toma × ' + tomasTxt(r.n) + ' = ' + fmtDosis(r.dosisDia) + ' ' + u + '/día' });
+  }
+
+  const exacto = redondear(r.volToma, 2) !== limpiar(r.volToma) ? ' (sin redondear: ' + fmtNum(r.volToma, 4, 0) + ' mL)' : '';
+  P.push({ t: r.unica ? 'Volumen' : 'Volumen por toma', f: fmtDosis(r.dosisToma) + ' ' + u + ' ÷ ' + fmtDosis(c.porMl) + ' ' + u + '/mL = ' + fmtVol(r.volToma) + ' mL' + exacto });
+  if (!r.unica) {
+    P.push({ t: 'Volumen diario', f: fmtDosis(r.dosisDia) + ' ' + u + '/día ÷ ' + fmtDosis(c.porMl) + ' ' + u + '/mL = ' + fmtVol(r.volDia) + ' mL/día' });
+  }
+
+  const motivo = red.auto ? 'automático: volumen ' + (r.volToma < CONFIG.PASO_AUTO_UMBRAL_ML ? '< ' : '≥ ') + fmtEntrada(CONFIG.PASO_AUTO_UMBRAL_ML) + ' mL' : 'manual';
+  P.push({ t: 'Paso de jeringa', f: fmtPaso(red.paso) + ' mL (' + motivo + ')' });
+  if (red.cero) {
+    P.push({ t: 'Volumen redondeado', f: fmtNum(r.volToma, 4, 0) + ' mL ÷ ' + fmtPaso(red.paso) + ' mL = ' + fmtNum(red.cociente, 3, 0) + ' → 0: no aplicable (elija un paso menor)' });
+  } else {
+    P.push({ t: 'Volumen redondeado (al múltiplo más próximo; 0,5 hacia arriba)', f: fmtNum(r.volToma, 4, 0) + ' mL ÷ ' + fmtPaso(red.paso) + ' mL = ' + fmtNum(red.cociente, 3, 0) + ' → ' + red.k + ' × ' + fmtPaso(red.paso) + ' mL = ' + fmtVolPaso(red.volToma, red.paso) + ' mL' });
+    P.push({ t: 'Dosis real por toma', f: fmtVolPaso(red.volToma, red.paso) + ' mL × ' + fmtDosis(c.porMl) + ' ' + u + '/mL = ' + fmtDosis(red.realToma) + ' ' + u });
+    if (r.unica) {
+      P.push({ t: 'Dosis real por kg', f: fmtDosis(red.realToma) + ' ' + u + ' ÷ ' + peso + ' kg = ' + fmtPorKg(red.realKgToma) + ' ' + u + '/kg' });
+    } else {
+      P.push({ t: 'Dosis real diaria', f: fmtDosis(red.realToma) + ' ' + u + '/toma × ' + tomasTxt(r.n) + ' = ' + fmtDosis(red.realDia) + ' ' + u + '/día' });
+      P.push({ t: 'Dosis real por kg', f: fmtDosis(red.realDia) + ' ' + u + '/día ÷ ' + peso + ' kg = ' + fmtPorKg(red.realKgDia) + ' ' + u + '/kg/día\n' +
+        fmtDosis(red.realToma) + ' ' + u + '/toma ÷ ' + peso + ' kg = ' + fmtPorKg(red.realKgToma) + ' ' + u + '/kg/toma' });
+    }
+    P.push({ t: 'Desviación respecto al objetivo', f: '(' + fmtDosis(red.realToma) + ' − ' + fmtDosis(r.dosisToma) + ') ÷ ' + fmtDosis(r.dosisToma) + ' × 100 = ' + fmtPct(red.desv) });
+  }
+
+  const tt = r.topes.toma, td = r.topes.dia;
+  if (tt) {
+    P.push({ t: 'Tope manual por toma', f: fmtDosis(r.dosisToma) + ' ' + u + ' ' + (tt.supera ? '> ' : '≤ ') + fmtDosis(tt.max) + ' ' + u + (tt.supera ? ' → SUPERA (exceso ' + fmtDosis(tt.exceso) + ' ' + u + ', ' + fmtPct(tt.excesoPct) + ')' : ' → dentro del tope') +
+      '\nVolumen al tope = ' + fmtDosis(tt.max) + ' ' + u + ' ÷ ' + fmtDosis(c.porMl) + ' ' + u + '/mL = ' + fmtVol(tt.vol) + ' mL' });
+  }
+  if (td) {
+    P.push({ t: 'Tope manual diario', f: fmtDosis(r.dosisDia) + ' ' + u + '/día ' + (td.supera ? '> ' : '≤ ') + fmtDosis(td.max) + ' ' + u + '/día' + (td.supera ? ' → SUPERA (exceso ' + fmtDosis(td.exceso) + ' ' + u + '/día, ' + fmtPct(td.excesoPct) + ')' : ' → dentro del tope') +
+      '\nVolumen al tope = ' + fmtDosis(td.max) + ' ' + u + '/día ÷ ' + fmtDosis(c.porMl) + ' ' + u + '/mL = ' + fmtVol(td.volDia) + ' mL/día' +
+      (r.unica ? '' : ' → ' + fmtVol(td.volDia) + ' ÷ ' + r.n + ' = ' + fmtVol(td.volToma) + ' mL/toma') });
+  }
+  return P;
+}
+
+/**
+ * Resumen en texto plano para historia clínica / orden.
+ * Sigue convenciones de prescripción segura: sin ceros finales («3 mL», no «3,0 mL»),
+ * cero inicial («0,5»), «mcg» en lugar de «µg» y «unidades internacionales» en lugar de «UI».
+ */
+function construirResumen(r) {
+  const u = unidadOrden(r.unidad), c = r.conc, red = r.red;
+  const nombre = r.farmaco ? r.farmaco + ': ' : 'Dosis: ';
+  const peso = fmtEntrada(r.peso);
+  const freq = r.frecEtiqueta;
+  const pres = textoPresentacion(c);
+  const norm = fmtDosis(c.porMlNatural) + ' ' + unidadOrden(c.unidadNatural) + '/mL';
+  const presTxt = (c.unidad !== '%' && c.volumen === 1 && c.unidadNatural === c.unidad) ? pres : pres + ' (' + norm + ')';
+  const lineas = [];
+
+  if (r.unica) {
+    lineas.push(nombre + fmtEntrada(r.dosisEntrada) + ' ' + u + '/kg' + (r.base === 'dia' ? '/día' : '') + ' × ' + peso + ' kg = ' + fmtDosis(r.dosisToma) + ' ' + u + ', dosis única. Presentación ' + presTxt + '.');
+  } else if (r.base === 'dia') {
+    lineas.push(nombre + fmtEntrada(r.dosisEntrada) + ' ' + u + '/kg/día × ' + peso + ' kg = ' + fmtDosis(r.dosisDia) + ' ' + u + '/día → ' + fmtDosis(r.dosisToma) + ' ' + u + ' ' + freq + '. Presentación ' + presTxt + '.');
+  } else {
+    lineas.push(nombre + fmtEntrada(r.dosisEntrada) + ' ' + u + '/kg/toma × ' + peso + ' kg = ' + fmtDosis(r.dosisToma) + ' ' + u + ' ' + freq + ' (' + fmtDosis(r.dosisDia) + ' ' + u + '/día). Presentación ' + presTxt + '.');
+  }
+
+  let l2;
+  if (r.unica) {
+    l2 = 'Volumen: ' + fmtVol(r.volToma, 0) + ' mL.';
+    if (red.cero) l2 += ' Redondeo no aplicable con jeringa de paso ' + fmtVol(red.paso, 0) + ' mL.';
+    else l2 += ' Redondeado (jeringa ' + fmtVol(red.paso, 0) + ' mL): ' + fmtVolPaso(red.volToma, red.paso, 0) + ' mL = ' + fmtDosis(red.realToma) + ' ' + u + ' (' + fmtPorKg(red.realKgToma) + ' ' + u + '/kg; desviación ' + fmtPct(red.desv, 0) + ').';
+  } else {
+    l2 = 'Volumen: ' + fmtVol(r.volToma, 0) + ' mL ' + freq + ' (' + fmtVol(r.volDia, 0) + ' mL/día).';
+    if (red.cero) {
+      l2 += ' Redondeo no aplicable con jeringa de paso ' + fmtVol(red.paso, 0) + ' mL.';
+    } else {
+      const realKg = r.base === 'dia' ? fmtPorKg(red.realKgDia) + ' ' + u + '/kg/día' : fmtPorKg(red.realKgToma) + ' ' + u + '/kg/toma';
+      l2 += ' Redondeado (jeringa ' + fmtVol(red.paso, 0) + ' mL): ' + fmtVolPaso(red.volToma, red.paso, 0) + ' mL ' + freq + ' = ' + fmtDosis(red.realToma) + ' ' + u + '/toma (' + realKg + '; desviación ' + fmtPct(red.desv, 0) + ').';
+    }
+  }
+  lineas.push(l2);
+
+  const alertas = [];
+  const tt = r.topes.toma, td = r.topes.dia;
+  if (tt && tt.supera) alertas.push('la dosis por toma (' + fmtDosis(r.dosisToma) + ' ' + u + ') supera el tope por toma introducido (' + fmtDosis(tt.max) + ' ' + u + '); volumen al tope: ' + fmtVol(tt.vol, 0) + ' mL/toma');
+  if (td && td.supera) alertas.push('la dosis diaria (' + fmtDosis(r.dosisDia) + ' ' + u + '/día) supera el tope diario introducido (' + fmtDosis(td.max) + ' ' + u + '/día); volumen al tope: ' + fmtVol(td.volDia, 0) + ' mL/día' + (r.unica ? '' : ' (' + fmtVol(td.volToma, 0) + ' mL ' + freq + ')'));
+  if (tt && tt.superaRedondeo) alertas.push('el volumen redondeado supera el tope por toma; a la baja: ' + fmtVolPaso(tt.abajo.vol, tt.abajo.paso, 0) + ' mL');
+  if (td && td.superaRedondeo) alertas.push('el volumen redondeado supera el tope diario; a la baja: ' + fmtVolPaso(td.abajo.vol, td.abajo.paso, 0) + ' mL/toma');
+  if (alertas.length) lineas.push('ATENCIÓN: ' + alertas.join('. ') + '.');
+  return lineas.join('\n');
+}
+/* @@FIN-MOTOR@@ */
+
+/* =====================================================================
+ * INTERFAZ (DOM)
+ * ===================================================================== */
+if (typeof window !== 'undefined') {
+  // Acceso de solo lectura para auditar el motor desde la consola del navegador.
+  window.CalcDosis = Object.freeze({ calcular: calcular, parseDecimal: parseDecimal, redondear: redondear, limpiar: limpiar, fmtNum: fmtNum, PRESETS: PRESETS, CONFIG: CONFIG });
+}
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciarUI);
+  else iniciarUI();
+}
+
+function iniciarUI() {
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    form: $('f-formulario'), preset: $('preset'), presetAviso: $('preset-aviso'), farmaco: $('farmaco'),
+    peso: $('peso'), dosis: $('dosis'), dosisSuf: $('dosis-suf'), unidadDosis: $('unidad-dosis'),
+    grupoBase: $('grupo-base'), eco: $('eco-pauta'),
+    concCant: $('conc-cant'), concCantEtq: $('conc-cant-etq'), concUnidad: $('conc-unidad'), concVol: $('conc-vol'),
+    pctNota: $('pct-nota'), concNorm: $('conc-norm'),
+    campoTomas: $('campo-tomas'), tomas: $('tomas'),
+    limites: $('limites'), limitesInsignia: $('limites-insignia'),
+    maxToma: $('max-toma'), maxDia: $('max-dia'), maxTomaSuf: $('max-toma-suf'), maxDiaSuf: $('max-dia-suf'),
+    btnCopiar: $('btn-copiar'), btnLimpiar: $('btn-limpiar'), btnTema: $('btn-tema'), temaTxt: $('tema-txt'),
+    resumenPre: $('resumen-pre'), detResumen: $('det-resumen'), pasos: $('pasos-cuerpo'), detPasos: $('det-pasos'),
+    barra: $('barra-movil'), bm1: $('bm-1'), bm2: $('bm-2'), srEstado: $('sr-estado'),
+    resultados: $('resultados'), resTitulo: $('resultados-titulo')
+  };
+  const R = {
+    errores: $('r-errores'), faltan: $('r-faltan'), alertas: $('r-alertas'), principal: $('r-principal'),
+    redondeo: $('r-redondeo'), topes: $('r-topes'), avisos: $('r-avisos')
+  };
+  /* campo del motor → [id del input, id del mensaje] */
+  const MAPA_CAMPOS = {
+    peso: ['peso', 'peso-msg'], dosis: ['dosis', 'dosis-msg'],
+    concCantidad: ['conc-cant', 'conc-msg'], concVolumen: ['conc-vol', 'conc-msg'], unidades: [null, 'conc-msg'],
+    tomas: ['tomas', 'tomas-msg'], maxToma: ['max-toma', 'max-toma-msg'], maxDia: ['max-dia', 'max-dia-msg']
+  };
+  /* Campos que, al editarse a mano, desvinculan el preset cargado */
+  const CAMPOS_PRESET = ['farmaco', 'dosis', 'unidad-dosis', 'base', 'conc-cant', 'conc-unidad', 'conc-vol', 'frecuencia', 'tomas'];
+
+  let ultimo = null;
+  let resultadosVisibles = false;
+  let temporizador = null;
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const radio = (nombre) => { const x = el.form.querySelector('input[name="' + nombre + '"]:checked'); return x ? x.value : ''; };
+  const marcarRadio = (nombre, valor) => {
+    el.form.querySelectorAll('input[name="' + nombre + '"]').forEach((x) => { x.checked = (x.value === String(valor)); });
+  };
+  /* Solo reescribe un bloque si su contenido cambia: evita anuncios repetidos del lector de pantalla. */
+  const pintar = (nodo, html) => { if (nodo._html !== html) { nodo.innerHTML = html; nodo._html = html; } };
+  const numACampo = (v) => String(v).replace('.', ',');
+  const anunciar = (txt) => { el.srEstado.textContent = ''; setTimeout(() => { el.srEstado.textContent = txt; }, 50); };
+  const frecSR = (r) => r.unica ? 'dosis única' : (FRECUENCIAS[r.frecuencia] && FRECUENCIAS[r.frecuencia].larga) || r.frecEtiqueta;
+
+  /* ---------------- Tema ---------------- */
+  const CLAVE_TEMA = 'calc-dosis-tema';
+  const ORDEN_TEMAS = ['auto', 'claro', 'oscuro'];
+  function leerTema() {
+    try { const t = localStorage.getItem(CLAVE_TEMA); return (t === 'claro' || t === 'oscuro') ? t : 'auto'; } catch (err) { return 'auto'; }
+  }
+  function aplicarTema(t) {
+    if (t === 'auto') document.documentElement.removeAttribute('data-tema');
+    else document.documentElement.setAttribute('data-tema', t);
+    el.temaTxt.textContent = t;
+  }
+  el.btnTema.addEventListener('click', () => {
+    const sig = ORDEN_TEMAS[(ORDEN_TEMAS.indexOf(leerTemaActual()) + 1) % ORDEN_TEMAS.length];
+    aplicarTema(sig);
+    try { if (sig === 'auto') localStorage.removeItem(CLAVE_TEMA); else localStorage.setItem(CLAVE_TEMA, sig); } catch (err) { /* sin almacenamiento */ }
+    anunciar('Tema: ' + sig);
+  });
+  function leerTemaActual() { return document.documentElement.getAttribute('data-tema') || 'auto'; }
+  aplicarTema(leerTema());
+
+  /* ---------------- Presets ---------------- */
+  function presetValido(p) {
+    return p && typeof p.id === 'string' && typeof p.nombre === 'string' &&
+      esNum(p.dosis) && p.dosis > 0 && UNIDADES_DOSIS[p.unidadDosis] && (p.base === 'dia' || p.base === 'toma') &&
+      esNum(p.concCantidad) && p.concCantidad > 0 && UNIDADES_CONC[p.concUnidad] &&
+      (p.concUnidad === '%' || (esNum(p.concVolumen) && p.concVolumen > 0)) && FRECUENCIAS[p.frecuencia];
+  }
+  PRESETS.forEach((p) => {
+    if (!presetValido(p)) { console.warn('[Calculadora] Preset ignorado por datos incompletos o no válidos:', p && p.id); return; }
+    const o = document.createElement('option');
+    o.value = p.id;
+    o.textContent = p.nombre + (p.revisado === true ? '' : ' — NO REVISADO');
+    el.preset.appendChild(o);
+  });
+
+  function mostrarAvisoPreset(p) {
+    if (!p) { el.presetAviso.hidden = true; el.presetAviso.innerHTML = ''; return; }
+    const nota = p.nota ? ' ' + esc(p.nota) : '';
+    if (p.revisado === true) {
+      el.presetAviso.className = 'nota';
+      el.presetAviso.innerHTML = '<strong>Preset revisado</strong>' + (p.revisadoPor ? ' por ' + esc(p.revisadoPor) : '') +
+        (p.fechaRevision ? ' (' + esc(p.fechaRevision) + ')' : '') + (p.fuente ? '. Fuente: ' + esc(p.fuente) : '') + '.' + nota +
+        ' El peso y los topes no se rellenan.';
+    } else {
+      el.presetAviso.className = 'nota nota-aviso';
+      el.presetAviso.innerHTML = '<strong>Ejemplo NO REVISADO.</strong> Verifique dosis, presentación e intervalo frente a la ficha técnica vigente (CIMA-AEMPS) y su protocolo antes de usarlo.' +
+        nota + ' El peso y los topes no se rellenan.';
+    }
+    el.presetAviso.hidden = false;
+  }
+  function cargarPreset(id) {
+    const p = PRESETS.find((x) => x.id === id);
+    if (!p) { mostrarAvisoPreset(null); render(); return; }
+    el.farmaco.value = p.farmaco || '';
+    el.dosis.value = numACampo(p.dosis);
+    el.unidadDosis.value = p.unidadDosis;
+    marcarRadio('base', p.base);
+    el.concCant.value = numACampo(p.concCantidad);
+    salirModoPct();
+    el.concUnidad.value = p.concUnidad;
+    el.concVol.value = p.concUnidad === '%' ? '' : numACampo(p.concVolumen);
+    marcarRadio('frecuencia', p.frecuencia);
+    el.tomas.value = p.frecuencia === 'personalizada' && esNum(p.tomas) ? String(p.tomas) : '';
+    mostrarAvisoPreset(p);
+    render();
+  }
+  function desvincularPreset() {
+    if (el.preset.value !== '') { el.preset.value = ''; mostrarAvisoPreset(null); }
+  }
+
+  /* ---------------- Controles dependientes ---------------- */
+  function entrarModoPct() {
+    if (el.concVol.dataset.pct === '1') return;
+    el.concVol.dataset.prev = el.concVol.value;
+    el.concVol.dataset.pct = '1';
+    el.concVol.value = '1';
+    el.concVol.disabled = true;
+  }
+  function salirModoPct() {
+    if (el.concVol.dataset.pct !== '1') return;
+    el.concVol.value = el.concVol.dataset.prev || '';
+    el.concVol.dataset.pct = '';
+    el.concVol.disabled = false;
+  }
+
+  function leerEntrada() {
+    return {
+      farmaco: el.farmaco.value.trim(),
+      peso: el.peso.value,
+      dosis: el.dosis.value,
+      unidadDosis: el.unidadDosis.value,
+      base: radio('base'),
+      concCantidad: el.concCant.value,
+      concUnidad: el.concUnidad.value,
+      concVolumen: el.concVol.value,
+      frecuencia: radio('frecuencia'),
+      tomas: el.tomas.value,
+      paso: radio('paso') || 'auto',
+      maxToma: el.maxToma.value,
+      maxDia: el.maxDia.value
+    };
+  }
+
+  function actualizarControles(e) {
+    if (e.concUnidad === '%') entrarModoPct(); else salirModoPct();
+    el.pctNota.hidden = e.concUnidad !== '%';
+    el.concCantEtq.textContent = e.concUnidad === '%' ? 'Cantidad (%)' : 'Cantidad';
+    el.campoTomas.hidden = e.frecuencia !== 'personalizada';
+
+    const u = e.unidadDosis;
+    const unica = e.frecuencia === 'unica';
+    const sufBase = e.base === 'dia' ? 'día' : e.base === 'toma' ? (unica ? 'dosis' : 'toma') : '…';
+    el.dosisSuf.textContent = u + '/kg/' + sufBase;
+    el.dosisSuf.className = 'suf' + (e.base ? ' ' + e.base : '');
+    el.maxTomaSuf.textContent = u + '/toma';
+    el.maxDiaSuf.textContent = u + '/día';
+
+    const desc = describirConcentracion(e);
+    if (!desc) el.concNorm.innerHTML = 'Concentración por 1 mL: <strong>—</strong>';
+    else if (desc.incompatible) el.concNorm.innerHTML = 'Concentración por 1 mL: <strong>' + esc(desc.texto) + '</strong> <span class="msg error" style="display:inline">· incompatible con la unidad de dosis (' + esc(u) + ')</span>';
+    else el.concNorm.innerHTML = 'Concentración por 1 mL: <strong>' + esc(desc.texto) + '</strong>';
+
+    /* Eco de interpretación de la pauta (barrera frente a la confusión día/toma) */
+    const pd = parseDecimal(e.dosis);
+    const okDosis = pd.valido && pd.valor > 0;
+    el.grupoBase.classList.toggle('pendiente', okDosis && !e.base);
+    let eco = '';
+    if (okDosis && e.base) {
+      const d = fmtEntrada(pd.valor);
+      let n = null, etq = '';
+      if (e.frecuencia && e.frecuencia !== 'personalizada') { n = FRECUENCIAS[e.frecuencia].tomas; etq = FRECUENCIAS[e.frecuencia].etiqueta; }
+      else if (e.frecuencia === 'personalizada') {
+        const pt = parseDecimal(e.tomas);
+        if (pt.valido && Number.isInteger(pt.valor) && pt.valor >= 1 && pt.valor <= CONFIG.MAX_TOMAS_DIA) { n = pt.valor; etq = etiquetaPersonalizada(n); }
+      }
+      if (unica) {
+        eco = 'Se interpretará como <strong>' + d + ' ' + esc(u) + '/kg en una sola administración</strong> (dosis única).';
+      } else if (e.base === 'dia') {
+        eco = 'Se interpretará como <strong>' + d + ' ' + esc(u) + '/kg cada DÍA</strong>' +
+          (n ? ', repartidos en ' + tomasTxt(n) + ' (' + esc(etq) + ') = <strong>' + fmtPorKg(limpiar(pd.valor / n)) + ' ' + esc(u) + '/kg por toma</strong>.' : '. Elija la frecuencia para repartirla.');
+      } else {
+        eco = 'Se interpretará como <strong>' + d + ' ' + esc(u) + '/kg en CADA TOMA</strong>' +
+          (n ? ' (' + esc(etq) + ') = <strong>' + fmtPorKg(limpiar(pd.valor * n)) + ' ' + esc(u) + '/kg/día</strong>.' : '. Elija la frecuencia.');
+      }
+    } else if (okDosis && !e.base) {
+      eco = '<strong>Elija si ' + fmtEntrada(pd.valor) + ' ' + esc(u) + '/kg es por DÍA o por TOMA.</strong>';
+    }
+    el.eco.innerHTML = eco;
+    el.eco.className = 'eco' + (e.base && eco ? ' ' + e.base : '');
+
+    const nLim = (e.maxToma.trim() ? 1 : 0) + (e.maxDia.trim() ? 1 : 0);
+    el.limitesInsignia.textContent = nLim ? (nLim === 1 ? '1 activo' : '2 activos') : '';
+  }
+
+  function pintarCampos(res) {
+    const grupos = {};
+    Object.keys(MAPA_CAMPOS).forEach((campo) => {
+      const ids = MAPA_CAMPOS[campo];
+      const info = res.campos[campo] || {};
+      if (ids[0]) {
+        const inp = $(ids[0]);
+        if (info.error) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid');
+      }
+      if (!grupos[ids[1]]) grupos[ids[1]] = { errores: [], avisos: [] };
+      if (info.error) grupos[ids[1]].errores.push(info.error);
+      else if (info.aviso) grupos[ids[1]].avisos.push(info.aviso);
+    });
+    Object.keys(grupos).forEach((id) => {
+      const m = $(id), g = grupos[id];
+      const txt = g.errores.length ? g.errores.join(' ') : g.avisos.join(' ');
+      const cls = 'msg' + (g.errores.length ? ' error' : g.avisos.length ? ' aviso' : '');
+      if (m.textContent !== txt) m.textContent = txt;
+      if (m.className !== cls) m.className = cls;
+    });
+  }
+
+  /* ---------------- Bloques de resultado ---------------- */
+  function htmlAlertas(r) {
+    const u = esc(r.unidad), tt = r.topes.toma, td = r.topes.dia, out = [];
+    const pie = '<p class="pie-alerta">El cálculo original se mantiene sin modificar. Decida la pauta con criterio clínico.</p>';
+    if (td && td.supera) {
+      out.push('<div class="alerta"><h3>⚠ Supera la dosis máxima DIARIA introducida</h3>' +
+        '<p><strong>' + fmtDosis(r.dosisDia) + ' ' + u + '/día</strong> supera el tope de <strong>' + fmtDosis(td.max) + ' ' + u + '/día</strong> (exceso: ' + fmtDosis(td.exceso) + ' ' + u + '/día; ' + fmtPct(td.excesoPct) + ').</p>' +
+        '<p>Referencia al tope: <strong>' + fmtVol(td.volDia) + ' mL/día</strong> (' + fmtDosis(td.max) + ' ' + u + '/día; ' + fmtPorKg(td.kg) + ' ' + u + '/kg/día)' +
+        (r.unica ? '' : ' → <strong>' + fmtVol(td.volToma) + ' mL/toma</strong> ' + esc(r.frecEtiqueta) + ' (' + fmtDosis(td.tomaMax) + ' ' + u + '/toma)') + '.</p>' +
+        (td.abajo.vol > 0 ? '<p>Redondeado a la baja para no superar el tope (paso ' + fmtPaso(td.abajo.paso) + ' mL): <strong>' + fmtVolPaso(td.abajo.vol, td.abajo.paso) + ' mL/toma</strong>.</p>' : '') +
+        pie + '</div>');
+    }
+    if (tt && tt.supera) {
+      out.push('<div class="alerta"><h3>⚠ Supera la dosis máxima POR TOMA introducida</h3>' +
+        '<p><strong>' + fmtDosis(r.dosisToma) + ' ' + u + '/toma</strong> supera el tope de <strong>' + fmtDosis(tt.max) + ' ' + u + '/toma</strong> (exceso: ' + fmtDosis(tt.exceso) + ' ' + u + '; ' + fmtPct(tt.excesoPct) + ').</p>' +
+        '<p>Referencia al tope: <strong>' + fmtVol(tt.vol) + ' mL/toma</strong> (' + fmtDosis(tt.max) + ' ' + u + '; ' + fmtPorKg(tt.kg) + ' ' + u + '/kg/toma).</p>' +
+        (tt.abajo.vol > 0 ? '<p>Redondeado a la baja para no superar el tope (paso ' + fmtPaso(tt.abajo.paso) + ' mL): <strong>' + fmtVolPaso(tt.abajo.vol, tt.abajo.paso) + ' mL/toma</strong>.</p>' : '') +
+        pie + '</div>');
+    }
+    if (tt && tt.superaRedondeo) {
+      out.push('<div class="alerta alerta-aviso"><h3>El volumen redondeado supera el tope por toma</h3>' +
+        '<p>' + fmtVolPaso(r.red.volToma, r.red.paso) + ' mL = ' + fmtDosis(r.red.realToma) + ' ' + u + ' &gt; ' + fmtDosis(tt.max) + ' ' + u + '. Redondeando a la baja: <strong>' + fmtVolPaso(tt.abajo.vol, tt.abajo.paso) + ' mL/toma</strong>.</p></div>');
+    }
+    if (td && td.superaRedondeo) {
+      out.push('<div class="alerta alerta-aviso"><h3>El volumen redondeado supera el tope diario</h3>' +
+        '<p>' + fmtDosis(r.red.realDia) + ' ' + u + '/día &gt; ' + fmtDosis(td.max) + ' ' + u + '/día. Redondeando a la baja: <strong>' + fmtVolPaso(td.abajo.vol, td.abajo.paso) + ' mL/toma</strong>.</p></div>');
+    }
+    return out.join('');
+  }
+
+  function htmlPrincipal(r) {
+    const u = esc(r.unidad);
+    const alerta = (r.topes.toma && r.topes.toma.supera) || (r.topes.dia && r.topes.dia.supera);
+    const pastilla = '<span class="pastilla ' + r.base + '">' + (r.base === 'dia' ? 'por kg y DÍA' : 'por kg y TOMA') + '</span>';
+    const sub = [r.farmaco ? esc(r.farmaco) : null, fmtEntrada(r.peso) + ' kg', fmtDosis(r.conc.porMl) + ' ' + u + '/mL'].filter(Boolean).join(' · ');
+    const kv = [];
+    if (r.unica) {
+      kv.push(['Dosis', fmtDosis(r.dosisToma) + ' ' + u]);
+      kv.push(['Prescrita', fmtEntrada(r.dosisEntrada) + ' ' + u + '/kg' + (r.base === 'dia' ? '/día' : '')]);
+    } else {
+      kv.push(['Volumen diario', fmtVol(r.volDia) + ' mL/día']);
+      kv.push(['Dosis por toma', fmtDosis(r.dosisToma) + ' ' + u + '/toma']);
+      kv.push(['Dosis diaria', fmtDosis(r.dosisDia) + ' ' + u + '/día']);
+      kv.push(['Prescrita', fmtEntrada(r.dosisEntrada) + ' ' + u + '/kg/' + (r.base === 'dia' ? 'día' : 'toma')]);
+      kv.push(['Equivale a', r.base === 'dia' ? fmtPorKg(r.porKgToma) + ' ' + u + '/kg/toma' : fmtPorKg(r.porKgDia) + ' ' + u + '/kg/día']);
+      kv.push(['Tomas al día', String(r.n)]);
+    }
+    const frecVis = r.unica ? 'Dosis única' : esc(r.frecEtiqueta);
+    return '<div class="res-principal' + (alerta ? ' con-alerta' : '') + '">' +
+      '<p class="res-etq">' + (r.unica ? 'Volumen a administrar' : 'Volumen por toma') + ' ' + pastilla + '</p>' +
+      '<p class="res-big"><span class="num">' + fmtVol(r.volToma) + '</span>&nbsp;<span class="u">mL' + (r.unica ? '' : '/toma') + '</span>' +
+      ' <span class="sep" aria-hidden="true">·</span> <span class="frec" aria-hidden="true">' + frecVis + '</span><span class="sr-only">, ' + esc(frecSR(r)) + '</span></p>' +
+      '<p class="res-sub">' + sub + '</p>' +
+      '<dl class="kv">' + kv.map((x) => '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>').join('') + '</dl></div>';
+  }
+
+  function htmlRedondeo(r) {
+    const u = esc(r.unidad), red = r.red;
+    const cab = '<h3>Redondeo práctico <span class="muted">· jeringa, paso ' + fmtPaso(red.paso) + ' mL (' + (red.auto ? 'automático' : 'manual') + ')</span></h3>';
+    if (red.cero) {
+      return '<div class="res-redondeo">' + cab + '<p class="msg error" style="display:block">El volumen es menor que medio paso de jeringa: el redondeo daría 0 mL. Elija un paso menor.</p></div>';
+    }
+    const ad = Math.abs(redondear(red.desv, 1));
+    const clsDesv = ad > CONFIG.DESV_ALTA_PCT ? 'desv-alta' : ad > CONFIG.DESV_AVISO_PCT ? 'desv-aviso' : 'desv-ok';
+    const kv = [];
+    if (r.unica) {
+      kv.push(['Dosis real', fmtDosis(red.realToma) + ' ' + u]);
+      kv.push(['Dosis real por kg', fmtPorKg(red.realKgToma) + ' ' + u + '/kg']);
+    } else {
+      kv.push(['Dosis real por toma', fmtDosis(red.realToma) + ' ' + u + '/toma']);
+      kv.push(['Dosis real diaria', fmtDosis(red.realDia) + ' ' + u + '/día']);
+      kv.push(['Real por kg y día', fmtPorKg(red.realKgDia) + ' ' + u + '/kg/día']);
+      kv.push(['Real por kg y toma', fmtPorKg(red.realKgToma) + ' ' + u + '/kg/toma']);
+      kv.push(['Volumen diario', fmtVolPaso(red.volDia, red.paso) + ' mL/día']);
+    }
+    kv.push(['Desviación vs. objetivo', '<span class="insignia-desv ' + clsDesv + '">' + fmtPct(red.desv) + '</span>']);
+    return '<div class="res-redondeo">' + cab +
+      '<p class="res-med"><span class="num">' + fmtVolPaso(red.volToma, red.paso) + '</span>&nbsp;<span class="u">mL' + (r.unica ? '' : '/toma') + '</span>' +
+      (r.unica ? '' : ' <span class="frec" aria-hidden="true">· ' + esc(r.frecEtiqueta) + '</span><span class="sr-only">, ' + esc(frecSR(r)) + '</span>') + '</p>' +
+      '<dl class="kv">' + kv.map((x) => '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>').join('') + '</dl></div>';
+  }
+
+  function htmlTopesOk(r) {
+    const u = esc(r.unidad), tt = r.topes.toma, td = r.topes.dia, l = [];
+    if (tt && !tt.supera) l.push('<p>✓ Por toma: ' + fmtDosis(r.dosisToma) + ' ' + u + ' ≤ tope ' + fmtDosis(tt.max) + ' ' + u + ' (' + fmtNum(tt.pct, 0, 0) + ' % del tope).</p>');
+    if (td && !td.supera) l.push('<p>✓ Diaria: ' + fmtDosis(r.dosisDia) + ' ' + u + '/día ≤ tope ' + fmtDosis(td.max) + ' ' + u + '/día (' + fmtNum(td.pct, 0, 0) + ' % del tope).</p>');
+    return l.length ? '<div class="topes-ok"><p class="t">Límites manuales</p>' + l.join('') + '</div>' : '';
+  }
+
+  function htmlAvisos(avisos) {
+    if (!avisos.length) return '';
+    return '<ul class="avisos">' + avisos.map((a) => '<li class="' + a.nivel + '">' + esc(a.msg) + '</li>').join('') + '</ul>';
+  }
+
+  function pintarResultados(res) {
+    const ok = res.estado === 'ok';
+    pintar(R.errores, res.errores.length ? '<div class="res-error"><p class="t">No se puede calcular</p><ul>' + res.errores.map((x) => '<li>' + esc(x.msg) + '</li>').join('') + '</ul></div>' : '');
+    pintar(R.faltan, (!ok && res.faltan.length) ? '<div class="res-vacio"><p class="t">Complete los datos para calcular</p><p>Falta: ' + res.faltan.map(esc).join(' · ') + '</p></div>' : '');
+
+    if (!ok) {
+      ['alertas', 'principal', 'redondeo', 'topes', 'avisos'].forEach((k) => pintar(R[k], ''));
+      pintar(el.pasos, '<p class="muted">Complete los datos para ver el desarrollo.</p>');
+      el.resumenPre.textContent = '—';
+      el.btnCopiar.disabled = true;
+      actualizarBarra(null);
+      return;
+    }
+    const r = res.r;
+    pintar(R.alertas, htmlAlertas(r));
+    pintar(R.principal, htmlPrincipal(r));
+    pintar(R.redondeo, htmlRedondeo(r));
+    pintar(R.topes, htmlTopesOk(r));
+    pintar(R.avisos, htmlAvisos(res.avisos));
+    pintar(el.pasos, '<ol class="pasos">' + res.pasos.map((p) => '<li><span class="t">' + esc(p.t) + '</span><code>' + esc(p.f) + '</code></li>').join('') + '</ol>' +
+      '<p class="ayuda">Cálculo interno con precisión completa; los valores mostrados están redondeados para su lectura.</p>');
+    el.resumenPre.textContent = res.resumen;
+    el.btnCopiar.disabled = false;
+    actualizarBarra(r);
+  }
+
+  /* ---------------- Barra fija (móvil) ---------------- */
+  function actualizarBarra(r) {
+    if (!r) { el.barra.hidden = true; document.body.classList.remove('con-barra'); return; }
+    const alerta = (r.topes.toma && r.topes.toma.supera) || (r.topes.dia && r.topes.dia.supera);
+    el.bm1.textContent = (alerta ? '⚠ ' : '') + fmtVol(r.volToma) + ' mL' + (r.unica ? ' · Dosis única' : '/toma · ' + r.frecEtiqueta);
+    el.bm2.textContent = (alerta ? 'Supera un tope introducido · ' : '') +
+      (r.red.cero ? 'Ver resultado ↓' : 'Redondeo: ' + fmtVolPaso(r.red.volToma, r.red.paso) + ' mL · Ver resultado ↓');
+    el.barra.classList.toggle('alerta-barra', !!alerta);
+    el.barra.setAttribute('aria-label', 'Ir al resultado: ' + fmtVol(r.volToma) + ' mililitros' + (r.unica ? ', dosis única' : ' por toma, ' + frecSR(r)) + (alerta ? '. Atención: supera un tope introducido' : ''));
+    const mostrar = !resultadosVisibles;
+    el.barra.hidden = !mostrar;
+    document.body.classList.toggle('con-barra', mostrar);
+  }
+  el.barra.addEventListener('click', () => {
+    const suave = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    el.resTitulo.scrollIntoView({ behavior: suave ? 'smooth' : 'auto', block: 'start' });
+    el.resTitulo.focus({ preventScroll: true });
+  });
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver((entradas) => {
+      resultadosVisibles = entradas.some((x) => x.isIntersecting);
+      actualizarBarra(ultimo && ultimo.estado === 'ok' ? ultimo.r : null);
+    }, { threshold: 0.15 }).observe(el.resultados);
+  }
+
+  /* ---------------- Ciclo de render ---------------- */
+  function render() {
+    clearTimeout(temporizador);
+    const e = leerEntrada();
+    actualizarControles(e);
+    const res = calcular(leerEntrada());
+    ultimo = res;
+    pintarCampos(res);
+    pintarResultados(res);
+  }
+  const programar = () => { clearTimeout(temporizador); temporizador = setTimeout(render, 120); };
+  const claveCampo = (t) => t.name || t.id;
+
+  el.form.addEventListener('submit', (ev) => ev.preventDefault());
+  el.form.addEventListener('input', (ev) => {
+    if (ev.target === el.preset) return;
+    if (CAMPOS_PRESET.indexOf(claveCampo(ev.target)) !== -1) desvincularPreset();
+    programar();
+  });
+  el.form.addEventListener('change', (ev) => {
+    if (ev.target === el.preset) { cargarPreset(el.preset.value); return; }
+    if (CAMPOS_PRESET.indexOf(claveCampo(ev.target)) !== -1) desvincularPreset();
+    render();
+  });
+
+  /* ---------------- Copiar ---------------- */
+  function copiarRespaldo(texto) {
+    const ta = document.createElement('textarea');
+    ta.value = texto;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let okCopia = false;
+    try { okCopia = document.execCommand('copy'); } catch (err) { okCopia = false; }
+    document.body.removeChild(ta);
+    return okCopia;
+  }
+  el.btnCopiar.addEventListener('click', async () => {
+    if (!ultimo || ultimo.estado !== 'ok') return;
+    const texto = ultimo.resumen;
+    let okCopia = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(texto); okCopia = true; }
+    } catch (err) { okCopia = false; }
+    if (!okCopia) okCopia = copiarRespaldo(texto);
+    el.btnCopiar.focus();
+    const txt = el.btnCopiar.querySelector('.btn-txt');
+    el.btnCopiar.classList.toggle('copiado', okCopia);
+    el.btnCopiar.classList.toggle('fallo', !okCopia);
+    txt.textContent = okCopia ? '✓ Copiado' : 'No se pudo copiar';
+    if (!okCopia) el.detResumen.open = true;
+    anunciar(okCopia ? 'Resumen copiado al portapapeles.' : 'No se pudo copiar automáticamente. El texto está visible en «Ver texto que se copiará».');
+    clearTimeout(el.btnCopiar._t);
+    el.btnCopiar._t = setTimeout(() => {
+      el.btnCopiar.classList.remove('copiado', 'fallo');
+      txt.textContent = 'Copiar resumen';
+    }, 2000);
+  });
+
+  /* ---------------- Limpiar ---------------- */
+  el.btnLimpiar.addEventListener('click', () => {
+    el.preset.value = '';
+    mostrarAvisoPreset(null);
+    [el.farmaco, el.peso, el.dosis, el.concCant, el.tomas, el.maxToma, el.maxDia].forEach((x) => { x.value = ''; });
+    salirModoPct();
+    el.concVol.value = '';
+    el.concVol.dataset.prev = '';
+    el.unidadDosis.value = 'mg';
+    el.concUnidad.value = 'mg';
+    marcarRadio('base', '');
+    marcarRadio('frecuencia', '');
+    marcarRadio('paso', 'auto');
+    el.limites.open = false;
+    el.detPasos.open = false;
+    el.detResumen.open = false;
+    render();
+    el.peso.focus();
+    anunciar('Formulario vaciado.');
+  });
+
+  render();
+}
+</script>
+</body>
+</html>
